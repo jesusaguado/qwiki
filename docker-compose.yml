@@ -1,0 +1,8 @@
+services:
+  vectordb:
+    image: pgvector/pgvector:pg18-trixie
+    restart: unless-stopped
+    container_name: vectordb
+    ports: [5432:5432]
+    env_file:
+      - .env.local
