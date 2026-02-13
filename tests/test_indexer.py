@@ -239,27 +239,33 @@ class TestIndexer:
         self, indexer, mock_doc_manager, temp_docs_dir
     ):
         """Test rebuild clears existing index and reindexes all files."""
-        # Mock existing documents
-        mock_existing = [
-            Mock(file_path=temp_docs_dir / "old.md"),
-        ]
-        mock_doc_manager.list_all_documents.return_value = mock_existing
-        mock_doc_manager.delete_document.return_value = True
+        from unittest.mock import patch
+        from src.db.reset import ResetResult
 
-        # Mock successful add operations
-        mock_add_result = Mock()
-        mock_add_result.success = True
-        mock_doc_manager.add_document.return_value = mock_add_result
+        # Mock reset_database function (it's imported inside rebuild method)
+        with patch("src.db.reset.reset_database") as mock_reset:
+            mock_reset.return_value = ResetResult(
+                success=True,
+                documents_deleted=1,
+                embeddings_deleted=5,
+                orphans_deleted=0,
+                duration_seconds=0.1,
+            )
 
-        result = indexer.rebuild()
+            # Mock successful add operations
+            mock_add_result = Mock()
+            mock_add_result.success = True
+            mock_doc_manager.add_document.return_value = mock_add_result
 
-        # Should delete existing docs
-        assert mock_doc_manager.delete_document.call_count == 1
+            result = indexer.rebuild()
 
-        # Should index all files
-        assert result.indexed == 3
-        assert len(result.errors) == 0
-        assert result.duration_seconds >= 0
+            # Should call reset_database
+            assert mock_reset.call_count == 1
+
+            # Should index all files
+            assert result.indexed == 3
+            assert len(result.errors) == 0
+            assert result.duration_seconds >= 0
 
     def test_rebuild_with_errors(self, indexer, mock_doc_manager):
         """Test rebuild handling errors during indexing."""

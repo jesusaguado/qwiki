@@ -144,21 +144,24 @@ class Indexer:
         Returns:
             RebuildResult with statistics and errors
         """
+        from src.db.reset import reset_database
+
         start_time = time.time()
         logger.info("=" * 60)
         logger.info("Starting full rebuild...")
         logger.info(f"Documentation directory: {self.docs_dir}")
         logger.info("=" * 60)
 
-        # Clear existing index
+        # Clear existing index using reset utility
         logger.info("Clearing existing index...")
-        indexed_docs = self.doc_manager.list_all_documents()
-        cleared_count = 0
-        for doc in indexed_docs:
-            if self.doc_manager.delete_document(doc.file_path):
-                cleared_count += 1
+        reset_result = reset_database()
+        if not reset_result.success:
+            raise RuntimeError(f"Failed to clear database: {reset_result.error}")
 
-        logger.info(f"✓ Cleared {cleared_count} documents from index")
+        logger.info(
+            f"✓ Cleared {reset_result.documents_deleted} documents, "
+            f"{reset_result.embeddings_deleted} embeddings from index"
+        )
 
         # Scan directory for all files
         all_files = self.scan_directory()
