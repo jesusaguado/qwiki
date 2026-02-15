@@ -8,7 +8,8 @@ logger = logging.getLogger(__name__)
 
 
 class IndexRefreshPipeline:
-    def run(self):
+    @staticmethod
+    def run():
         index = IndexRecreationPipeline.run()
         filesystem_documents = DocumentLoadingPipeline.run()
 
