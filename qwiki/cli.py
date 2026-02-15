@@ -43,7 +43,8 @@ def main(verbose: bool):
 @click.argument("query_text")
 @click.option("--top-k", "-k", default=3, type=int, help="Number of results to return")
 @click.option("--verbose", "-v", is_flag=True, help="Show detailed results")
-def query(query_text: str, top_k: int, verbose: bool):
+@click.option("--raw", "-r", is_flag=True, help="Output raw filepath:line format for piping")
+def query(query_text: str, top_k: int, verbose: bool, raw: bool):
     """Search the wiki index for matching documents.
 
     QUERY_TEXT: The search query (semantic search)
@@ -55,6 +56,8 @@ def query(query_text: str, top_k: int, verbose: bool):
         qwiki query "how to deploy kubernetes" -k 5
 
         qwiki query "python best practices" --verbose
+
+        qwiki query "search term" --raw | fzf
     """
     try:
         from qwiki.pipelines.query_index import QueryIndexPipeline
@@ -62,15 +65,25 @@ def query(query_text: str, top_k: int, verbose: bool):
         results = QueryIndexPipeline.run(query_text, top_k=top_k)
 
         if not results:
-            click.echo("No results found.")
+            if not raw:
+                click.echo("No results found.")
             return
 
+        # Raw output mode: simple filepath:line format for UNIX piping
+        if raw:
+            for result in results:
+                click.echo(f"{result.filepath}:{result.line_position}")
+            return
+
+        # Default output mode: human-readable
         click.echo(f"\n🔍 Found {len(results)} matching documents:\n")
 
         for i, result in enumerate(results, 1):
             if verbose:
                 click.echo(f"{i}. {result.filepath}")
                 click.echo(f"   📊 Score: {result.score:.4f}")
+                click.echo(f"   📍 Line: {result.line_position}")
+                click.echo(f"   🆔 Node: {result.node_id}")
                 click.echo()
             else:
                 click.echo(f"  {i}. {result.filename} (score: {result.score:.3f})")
