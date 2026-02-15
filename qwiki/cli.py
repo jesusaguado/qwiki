@@ -175,8 +175,12 @@ def refresh():
         from qwiki.pipelines.refresh_index import RefreshIndexPipeline
 
         click.echo("🔄 Refreshing index...")
-        RefreshIndexPipeline.run()
+        result = RefreshIndexPipeline.run()
         click.echo("\n✅ Index refreshed successfully!\n")
+        click.echo(f"\t New documents:         {result.new}")
+        click.echo(f"\t Re-indexed documents:  {result.refreshed}")
+        click.echo(f"\t Deleted documents:     {result.deleted}")
+        click.echo(f"\t Skipped documents:     {result.skipped}")
 
     except HealthCheckError as e:
         click.echo("\n❌ Health Check Failed:\n", err=True)
