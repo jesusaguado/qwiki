@@ -5,7 +5,7 @@ import logging
 import requests
 from sqlalchemy import create_engine, inspect, text
 
-from qwiki.config import config
+from qwiki.config import load_config
 from qwiki.domain.exceptions import HealthCheckError
 
 logger = logging.getLogger(__name__)
@@ -22,7 +22,8 @@ class DatabaseHealthCheck:
             HealthCheckError: If database connection fails.
         """
         try:
-            db_url = f"postgresql://{config.DB_USER}:{config.DB_PASSWORD}@{config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
+            cfg = load_config()
+            db_url = f"postgresql://{cfg.db_user}:{cfg.db_password}@{cfg.db_host}:{cfg.db_port}/{cfg.db_name}"
             engine = create_engine(db_url, pool_pre_ping=True)
 
             with engine.connect() as conn:
@@ -31,11 +32,12 @@ class DatabaseHealthCheck:
             logger.debug("✓ Database connection successful")
 
         except Exception as e:
+            cfg = load_config()
             raise HealthCheckError(
                 f"Cannot connect to Postgres database.\n"
-                f"  Host: {config.DB_HOST}:{config.DB_PORT}\n"
-                f"  Database: {config.DB_NAME}\n"
-                f"  User: {config.DB_USER}\n\n"
+                f"  Host: {cfg.db_host}:{cfg.db_port}\n"
+                f"  Database: {cfg.db_name}\n"
+                f"  User: {cfg.db_user}\n\n"
                 f"Error: {e}\n\n"
                 f"Troubleshooting:\n"
                 f"  1. Check if Postgres is running:\n"
@@ -44,7 +46,7 @@ class DatabaseHealthCheck:
                 f"     sudo systemctl start postgresql\n"
                 f"  3. Verify connection details in .env.local\n"
                 f"  4. Check if user has access:\n"
-                f"     psql -U {config.DB_USER} -h {config.DB_HOST} -d {config.DB_NAME}"
+                f"     psql -U {cfg.db_user} -h {cfg.db_host} -d {cfg.db_name}"
             )
 
     @staticmethod
@@ -58,11 +60,12 @@ class DatabaseHealthCheck:
             HealthCheckError: If database connection fails.
         """
         try:
-            db_url = f"postgresql://{config.DB_USER}:{config.DB_PASSWORD}@{config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
+            cfg = load_config()
+            db_url = f"postgresql://{cfg.db_user}:{cfg.db_password}@{cfg.db_host}:{cfg.db_port}/{cfg.db_name}"
             engine = create_engine(db_url)
 
             inspector = inspect(engine)
-            table_name = f"data_{config.EMBEDDINGS_TABLE}"
+            table_name = f"data_{cfg.embeddings_table}"
             exists = table_name in inspector.get_table_names()
 
             if exists:
@@ -86,10 +89,11 @@ class DatabaseHealthCheck:
             HealthCheckError: If database connection fails or table doesn't exist.
         """
         try:
-            db_url = f"postgresql://{config.DB_USER}:{config.DB_PASSWORD}@{config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
+            cfg = load_config()
+            db_url = f"postgresql://{cfg.db_user}:{cfg.db_password}@{cfg.db_host}:{cfg.db_port}/{cfg.db_name}"
             engine = create_engine(db_url)
 
-            table_name = f"data_{config.EMBEDDINGS_TABLE}"
+            table_name = f"data_{cfg.embeddings_table}"
 
             # Check table exists first
             inspector = inspect(engine)
@@ -118,8 +122,9 @@ class OllamaHealthCheck:
         Raises:
             HealthCheckError: If Ollama is not accessible.
         """
+        cfg = load_config()
         try:
-            ollama_url = f"http://{config.OLLAMA_HOST}:{config.OLLAMA_PORT}"
+            ollama_url = f"http://{cfg.ollama_host}:{cfg.ollama_port}"
             response = requests.get(f"{ollama_url}/api/tags", timeout=5)
 
             if response.status_code != 200:
@@ -132,7 +137,7 @@ class OllamaHealthCheck:
         except requests.exceptions.ConnectionError:
             raise HealthCheckError(
                 f"Cannot connect to Ollama service.\n"
-                f"  URL: http://{config.OLLAMA_HOST}:{config.OLLAMA_PORT}\n\n"
+                f"  URL: http://{cfg.ollama_host}:{cfg.ollama_port}\n\n"
                 f"Troubleshooting:\n"
                 f"  1. Check if Ollama is running:\n"
                 f"     systemctl --user status ollama\n"
@@ -141,12 +146,12 @@ class OllamaHealthCheck:
                 f"  3. Or run Ollama manually:\n"
                 f"     ollama serve\n"
                 f"  4. Verify it's accessible:\n"
-                f"     curl http://{config.OLLAMA_HOST}:{config.OLLAMA_PORT}/api/tags"
+                f"     curl http://{cfg.ollama_host}:{cfg.ollama_port}/api/tags"
             )
         except requests.exceptions.Timeout:
             raise HealthCheckError(
                 f"Ollama service timeout.\n"
-                f"  URL: http://{config.OLLAMA_HOST}:{config.OLLAMA_PORT}\n\n"
+                f"  URL: http://{cfg.ollama_host}:{cfg.ollama_port}\n\n"
                 f"The service might be starting up or overloaded."
             )
         except Exception as e:
@@ -159,8 +164,9 @@ class OllamaHealthCheck:
         Raises:
             HealthCheckError: If model is not available.
         """
+        cfg = load_config()
         try:
-            ollama_url = f"http://{config.OLLAMA_HOST}:{config.OLLAMA_PORT}"
+            ollama_url = f"http://{cfg.ollama_host}:{cfg.ollama_port}"
             response = requests.get(f"{ollama_url}/api/tags", timeout=5)
             response.raise_for_status()
 
@@ -169,20 +175,20 @@ class OllamaHealthCheck:
 
             # Check if our model is in the list
             model_found = any(
-                config.EMBEDDING_MODEL in model for model in available_models
+                cfg.embedding_model in model for model in available_models
             )
 
             if not model_found:
                 raise HealthCheckError(
                     f"Required embedding model not found.\n"
-                    f"  Required: {config.EMBEDDING_MODEL}\n"
+                    f"  Required: {cfg.embedding_model}\n"
                     f"  Available: {', '.join(available_models) if available_models else 'none'}\n\n"
                     f"To install the model:\n"
-                    f"  ollama pull {config.EMBEDDING_MODEL}\n\n"
+                    f"  ollama pull {cfg.embedding_model}\n\n"
                     f"Or update EMBEDDING_MODEL in .env.local to use an available model."
                 )
 
-            logger.debug(f"✓ Model {config.EMBEDDING_MODEL} is available")
+            logger.debug(f"✓ Model {cfg.embedding_model} is available")
 
         except HealthCheckError:
             raise
@@ -220,9 +226,10 @@ class HealthChecker:
         results["db_table_exists"] = table_exists
 
         if require_table and not table_exists:
+            cfg = load_config()
             raise HealthCheckError(
                 f"Embeddings table does not exist.\n"
-                f"  Expected table: data_{config.EMBEDDINGS_TABLE}\n\n"
+                f"  Expected table: data_{cfg.embeddings_table}\n\n"
                 f"Run 'qwiki create' to create the index first."
             )
 

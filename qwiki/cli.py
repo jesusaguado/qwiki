@@ -60,7 +60,13 @@ def query(query_text: str, top_k: int, verbose: bool, raw: bool):
         qwiki query "search term" --raw | fzf
     """
     try:
+        from llama_index.core import Settings
+        from qwiki.config import build_ollama_embedding_model, build_node_parser
         from qwiki.pipelines.query_index import QueryIndexPipeline
+
+        # Initialize LlamaIndex Settings
+        Settings.embed_model = build_ollama_embedding_model()
+        Settings.node_parser = build_node_parser()
 
         results = QueryIndexPipeline.run(query_text, top_k=top_k)
 
@@ -126,8 +132,14 @@ def create(force: bool):
         qwiki create --force
     """
     try:
+        from llama_index.core import Settings
+        from qwiki.config import build_ollama_embedding_model, build_node_parser
         from qwiki.index.service import IndexService
         from qwiki.pipelines.create_index import CreateIndexPipeline
+
+        # Initialize LlamaIndex Settings
+        Settings.embed_model = build_ollama_embedding_model()
+        Settings.node_parser = build_node_parser()
 
         # Check if index exists
         if IndexService.exists() and not force:
@@ -185,7 +197,13 @@ def refresh():
         qwiki refresh
     """
     try:
+        from llama_index.core import Settings
+        from qwiki.config import build_ollama_embedding_model, build_node_parser
         from qwiki.pipelines.refresh_index import RefreshIndexPipeline
+
+        # Initialize LlamaIndex Settings
+        Settings.embed_model = build_ollama_embedding_model()
+        Settings.node_parser = build_node_parser()
 
         click.echo("🔄 Refreshing index...")
         result = RefreshIndexPipeline.run()
@@ -261,9 +279,10 @@ def status():
         qwiki status
     """
     try:
-        from qwiki.config import config
+        from qwiki.config import load_config
         from qwiki.index.service import IndexService
 
+        cfg = load_config()
         click.echo()
 
         if IndexService.exists():
@@ -271,13 +290,13 @@ def status():
 
             click.echo("✅ Index Status: Active\n")
             click.echo(f"   📄 Documents indexed: {len(indexed_docs)}")
-            click.echo(f"   📂 Storage location: {config.INDEX_DIR}")
-            click.echo(f"   📁 Documents directory: {config.DOCS_DIR_PATH}")
-            click.echo(f"   🔍 Extension filter: {config.DOCS_EXTENSION}")
+            click.echo(f"   📂 Storage location: {cfg.index_dir_path}")
+            click.echo(f"   📁 Documents directory: {cfg.docs_dir_path}")
+            click.echo(f"   🔍 Extension filter: {cfg.docs_extension}")
             click.echo(
-                f"   🗄️  Database: {config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
+                f"   🗄️  Database: {cfg.db_host}:{cfg.db_port}/{cfg.db_name}"
             )
-            click.echo(f"   📊 Embeddings table: data_{config.EMBEDDINGS_TABLE}")
+            click.echo(f"   📊 Embeddings table: data_{cfg.embeddings_table}")
             click.echo()
             click.echo('💡 Try: qwiki query "your search term"')
         else:
@@ -688,7 +707,6 @@ def health():
         qwiki health
     """
     try:
-        from qwiki.config import config
         from qwiki.health import (
             DatabaseHealthCheck,
             OllamaHealthCheck,

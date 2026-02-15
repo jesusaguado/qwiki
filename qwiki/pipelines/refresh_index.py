@@ -1,6 +1,6 @@
 import logging
 
-from qwiki.config import config
+from qwiki.config import load_config
 from qwiki.documents.load import load_documents
 from qwiki.domain.refresh_result import RefreshResult
 from qwiki.health import HealthChecker
@@ -17,6 +17,8 @@ class RefreshIndexPipelineError(Exception):
 class RefreshIndexPipeline:
     @staticmethod
     def run() -> RefreshResult:
+        cfg = load_config()
+
         # Health checks: DB connection + table exists + Ollama service + model
         HealthChecker.check_for_refresh()
 
@@ -28,7 +30,7 @@ class RefreshIndexPipeline:
 
         result = RefreshResult()
         for doc in filesystem_documents:
-            sha_hash = doc.metadata[config.HASH_FIELD_NAME]
+            sha_hash = doc.metadata[cfg.hash_field_name]
 
             if doc.doc_id not in indexed_hashes:
                 msg = f"Indexing new document {doc.doc_id}"
@@ -55,6 +57,6 @@ class RefreshIndexPipeline:
             logger.info(msg)
             index.delete_ref_doc(doc_id, delete_from_docstore=True)
             result.deleted += 1
-        index.storage_context.persist(persist_dir=config.INDEX_DIR)
-        logger.info(f"Persisted index at {config.INDEX_DIR}")
+        index.storage_context.persist(persist_dir=cfg.index_dir_path)
+        logger.info(f"Persisted index at {cfg.index_dir_path}")
         return result

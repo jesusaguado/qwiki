@@ -1,33 +1,35 @@
 from llama_index.vector_stores.postgres import PGVectorStore
 from sqlalchemy import create_engine, text
 
-from qwiki.config import config
+from qwiki.config import load_config
 from qwiki.domain.exceptions import DBReadError
 
 
 def create_vector_store() -> PGVectorStore:
+    cfg = load_config()
 
     vs = PGVectorStore.from_params(
-        database=config.DB_NAME,
-        host=config.DB_HOST,
-        port=config.DB_PORT,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        table_name=config.EMBEDDINGS_TABLE,
-        embed_dim=config.EMBEDDINGS_DIM,
+        database=cfg.db_name,
+        host=cfg.db_host,
+        port=str(cfg.db_port),
+        user=cfg.db_user,
+        password=cfg.db_password,
+        table_name=cfg.embeddings_table,
+        embed_dim=cfg.embedding_dimension,
     )
     return vs
 
 
 def query_vector_store_doc_hash_map() -> dict[str, str]:
-    db_url = f"postgresql://{config.DB_USER}:{config.DB_PASSWORD}@{config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
+    cfg = load_config()
+    db_url = f"postgresql://{cfg.db_user}:{cfg.db_password}@{cfg.db_host}:{cfg.db_port}/{cfg.db_name}"
     engine = create_engine(db_url)
 
     query = f"""
         SELECT DISTINCT
             metadata_->>'ref_doc_id' as doc_id,
-            metadata_->>'{config.HASH_FIELD_NAME}' as hash
-        FROM data_{config.EMBEDDINGS_TABLE}
+            metadata_->>'{cfg.hash_field_name}' as hash
+        FROM data_{cfg.embeddings_table}
         WHERE metadata_->>'ref_doc_id' IS NOT NULL
     """
 
