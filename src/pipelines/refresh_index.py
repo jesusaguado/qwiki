@@ -1,8 +1,8 @@
 import logging
 
-from config import config
-from documents.pipeline import DocumentLoadingPipeline
-from index.recreate import IndexRecreationPipeline
+from src.config import config
+from src.documents.pipeline import DocumentLoadingPipeline
+from src.index.recreate import IndexRecreationPipeline
 
 logger = logging.getLogger(__name__)
 
