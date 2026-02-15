@@ -1,9 +1,12 @@
+import logging
 from pathlib import Path
 
 from llama_index.core import SimpleDirectoryReader, Document
 
 from src.config import config
 from src.documents.hash import FileHasher
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentLoadingPipeline:
@@ -19,4 +22,5 @@ class DocumentLoadingPipeline:
         for doc in docs:
             sha_hash = FileHasher.hash(Path(doc.metadata["file_path"]))
             doc.metadata[config.HASH_FIELD_NAME] = sha_hash
+            logger.debug(f"Loaded document {doc.doc_id} with hash {sha_hash}")
         return docs
