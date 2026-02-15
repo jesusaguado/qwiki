@@ -21,6 +21,8 @@ class Config:
     EMBEDDINGS_TABLE: str
     EMBEDDINGS_DIM: int
     DOCS_DIR_PATH: Path
+    DOCS_EXTENSION: str
+    INDEX_DIR: Path
 
     def __init__(self) -> None:
         load_environment_files()
@@ -33,16 +35,29 @@ class Config:
         self.DB_PORT = os.environ["POSTGRES_PORT"]
         self.DB_NAME = os.environ["POSTGRES_DB"]
         self.EMBEDDINGS_TABLE = os.environ["EMBEDDINGS_TABLE"]
+        self.KVSTORE_TABLE = os.environ["KVSTORE_TABLE"]
+        self.DOCSTORE_TABLE = os.environ["DOCSTORE_TABLE"]
         self.EMBEDDINGS_DIM = int(os.environ["EMBEDDINGS_DIM"])
         self.DOCS_DIR_PATH = self.setup_dir()
+        self.DOCS_EXTENSION = os.environ["DOCUMENTATION_EXTENSION"]
+        self.INDEX_DIR = self.setup_index_dir()
 
-    def setup_dir(self) -> Path:
+    @staticmethod
+    def setup_dir() -> Path:
         docs_dir_str = os.environ["DOCUMENTATION_DIRECTORY"]
         if not docs_dir_str:
             raise ValueError("Empty DOCUMENTATION_DIRECTORY env var")
         path = Path(docs_dir_str)
         if not path.exists() or not path.is_dir():
             raise NotADirectoryError(str(path.resolve()))
+        return path
+
+    @staticmethod
+    def setup_index_dir() -> Path:
+        index_dir_str = os.environ["INDEX_DIR"]
+        if not index_dir_str:
+            raise ValueError("Empty INDEX_DIR env var")
+        path = Path(index_dir_str)
         return path
 
 
