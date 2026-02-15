@@ -1,10 +1,11 @@
-# WIKI INDEXING
+# qwiki: document base indexing tool for semantic query
 
-This project is about having a vector-embedding-based index on a personal for semantic querying of my
-personal notes.
+`qwiki` is a terminal-based tool for querying a document base for semantic 
+matches.
 
+The CLI is self-documenting, run `qwiki` for exploring it.
 
-This project has to tackle the following challenges:
+It requires you having a `pg_vector`-enabled Postgres database and a local 
+Ollama instance.
 
-- pipeline vector indexing of changed or created documents
-- querying from natural language top K results
+Current `setup.sh` works only for Arch Linux.
