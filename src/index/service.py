@@ -10,7 +10,10 @@ from llama_index.core.indices.base import BaseIndex
 from llama_index.core.storage.docstore import SimpleDocumentStore
 
 from src.config import config
-from src.storage.vector_store import create_vector_store
+from src.storage.vector_store import (
+    create_vector_store,
+    query_vector_store_doc_hash_map,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +53,7 @@ class IndexService:
         """Check if index exists"""
         pass
 
-    def get_indexed_documents(self) -> dict[str, str]:
+    @staticmethod
+    def get_indexed_documents() -> dict[str, str]:
         """Gets doc_id to hash mapping"""
-        pass
+        return query_vector_store_doc_hash_map()

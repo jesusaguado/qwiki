@@ -2,6 +2,7 @@ from llama_index.vector_stores.postgres import PGVectorStore
 from sqlalchemy import create_engine, text
 
 from src.config import config
+from src.domain.exceptions import DBReadError
 
 
 def create_vector_store() -> PGVectorStore:
@@ -30,8 +31,10 @@ def query_vector_store_doc_hash_map() -> dict[str, str]:
         WHERE metadata_->>'ref_doc_id' IS NOT NULL
     """
 
-    with engine.connect() as conn:
-        result = conn.execute(text(query))
-        indexed_hashes = {row[0]: row[1] for row in result if row[0] and row[1]}
-
-    return indexed_hashes
+    try:
+        with engine.connect() as conn:
+            result = conn.execute(text(query))
+            indexed_hashes = {row[0]: row[1] for row in result if row[0] and row[1]}
+        return indexed_hashes
+    except Exception as e:
+        raise DBReadError(e)
