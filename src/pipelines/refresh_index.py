@@ -8,14 +8,17 @@ from src.storage.vector_store import query_vector_store_doc_hash_map
 logger = logging.getLogger(__name__)
 
 
-class IndexRefreshPipeline:
+class RefreshIndexPipelineError(Exception):
+    pass
+
+
+class RefreshIndexPipeline:
     @staticmethod
     def run() -> None:
+        if not IndexService.exists():
+            raise RefreshIndexPipelineError("Index does not exist. Create it first.")
         index = IndexService.load()
         filesystem_documents = load_documents()
-
-        # Get indexed documents from Postgres vector store
-        # When using PGVectorStore, all data is in Postgres, not local docstore
         indexed_hashes = query_vector_store_doc_hash_map()
 
         for doc in filesystem_documents:
@@ -43,5 +46,4 @@ class IndexRefreshPipeline:
             logger.info(msg)
             index.delete_ref_doc(doc_id, delete_from_docstore=True)
         index.storage_context.persist(persist_dir=config.INDEX_DIR)
-        logger.info(f"Persisted docstore at {config.INDEX_DIR}")
-
+        logger.info(f"Persisted index at {config.INDEX_DIR}")
