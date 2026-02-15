@@ -1,20 +1,14 @@
 """Health checks for database and Ollama dependencies."""
 
 import logging
-from typing import Optional
 
 import requests
 from sqlalchemy import create_engine, inspect, text
 
 from qwiki.config import config
+from qwiki.domain.exceptions import HealthCheckError
 
 logger = logging.getLogger(__name__)
-
-
-class HealthCheckError(Exception):
-    """Raised when a health check fails."""
-
-    pass
 
 
 class DatabaseHealthCheck:

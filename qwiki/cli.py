@@ -1,21 +1,17 @@
-"""qwiki - Personal wiki indexing and semantic search CLI."""
-
 import logging
 import sys
-from pathlib import Path
 
 import click
 
+from qwiki.domain.exceptions import HealthCheckError
+
 # Configure logging
-logging.basicConfig(
-    level=logging.WARNING,
-    format='%(message)s'
-)
+logging.basicConfig(level=logging.WARNING, format="%(message)s")
 
 
 @click.group()
-@click.version_option(version='0.1.0', prog_name='qwiki')
-@click.option('--verbose', '-v', is_flag=True, help='Enable verbose logging')
+@click.version_option(version="0.1.0", prog_name="qwiki")
+@click.option("--verbose", "-v", is_flag=True, help="Enable verbose logging")
 def main(verbose: bool):
     """qwiki - Personal wiki indexing and semantic search.
 
@@ -44,9 +40,9 @@ def main(verbose: bool):
 
 
 @main.command()
-@click.argument('query_text')
-@click.option('--top-k', '-k', default=3, type=int, help='Number of results to return')
-@click.option('--verbose', '-v', is_flag=True, help='Show detailed results')
+@click.argument("query_text")
+@click.option("--top-k", "-k", default=3, type=int, help="Number of results to return")
+@click.option("--verbose", "-v", is_flag=True, help="Show detailed results")
 def query(query_text: str, top_k: int, verbose: bool):
     """Search the wiki index for matching documents.
 
@@ -62,7 +58,6 @@ def query(query_text: str, top_k: int, verbose: bool):
     """
     try:
         from qwiki.pipelines.query_index import QueryIndexPipeline
-        from qwiki.health import HealthCheckError
 
         results = QueryIndexPipeline.run(query_text, top_k=top_k)
 
@@ -83,25 +78,26 @@ def query(query_text: str, top_k: int, verbose: bool):
         click.echo()
 
     except HealthCheckError as e:
-        click.echo(f"\n❌ Health Check Failed:\n", err=True)
+        click.echo("\n❌ Health Check Failed:\n", err=True)
         click.echo(f"{e}\n", err=True)
         click.echo("💡 Run 'qwiki health' to diagnose issues.\n", err=True)
         sys.exit(1)
     except FileNotFoundError as e:
-        click.echo(f"\n❌ Error: Index not found", err=True)
+        click.echo("\n❌ Error: Index not found", err=True)
         click.echo(f"   {e}\n", err=True)
         click.echo("💡 Run 'qwiki create' to build the index first.\n", err=True)
         sys.exit(1)
     except Exception as e:
         click.echo(f"\n❌ Error: {e}\n", err=True)
-        if '--verbose' in sys.argv or '-v' in sys.argv:
+        if "--verbose" in sys.argv or "-v" in sys.argv:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 
 
 @main.command()
-@click.option('--force', '-f', is_flag=True, help='Skip confirmation if index exists')
+@click.option("--force", "-f", is_flag=True, help="Skip confirmation if index exists")
 def create(force: bool):
     """Create a new index from scratch.
 
@@ -119,37 +115,43 @@ def create(force: bool):
     try:
         from qwiki.index.service import IndexService
         from qwiki.pipelines.create_index import CreateIndexPipeline
-        from qwiki.health import HealthCheckError
 
         # Check if index exists
         if IndexService.exists() and not force:
             click.echo("\n⚠️  Index already exists!", err=True)
-            click.echo("   Use 'qwiki reset' to delete it first, or 'qwiki create --force' to recreate.\n", err=True)
+            click.echo(
+                "   Use 'qwiki reset' to delete it first, or 'qwiki create --force' to recreate.\n",
+                err=True,
+            )
             sys.exit(1)
 
         if force and IndexService.exists():
             click.echo("⚠️  Recreating existing index...\n")
-            from qwiki.storage.reset import reset_all
-            reset_all()
+            from qwiki.storage.reset import reset_all_storage
+
+            reset_all_storage()
 
         click.echo("📚 Creating index from documents...")
         CreateIndexPipeline.run()
         click.echo("\n✅ Index created successfully!\n")
-        click.echo("💡 Try: qwiki query \"your search term\"\n")
+        click.echo('💡 Try: qwiki query "your search term"\n')
 
     except HealthCheckError as e:
-        click.echo(f"\n❌ Health Check Failed:\n", err=True)
+        click.echo("\n❌ Health Check Failed:\n", err=True)
         click.echo(f"{e}\n", err=True)
         click.echo("💡 Run 'qwiki health' to diagnose issues.\n", err=True)
         sys.exit(1)
     except ValueError as e:
         click.echo(f"\n❌ Error: {e}\n", err=True)
-        click.echo("💡 Use 'qwiki reset' to delete the existing index first.\n", err=True)
+        click.echo(
+            "💡 Use 'qwiki reset' to delete the existing index first.\n", err=True
+        )
         sys.exit(1)
     except Exception as e:
         click.echo(f"\n❌ Error: {e}\n", err=True)
-        if '--verbose' in sys.argv or '-v' in sys.argv:
+        if "--verbose" in sys.argv or "-v" in sys.argv:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 
@@ -170,34 +172,34 @@ def refresh():
         qwiki refresh
     """
     try:
-        from qwiki.pipelines.refresh_index import IndexRefreshPipeline
-        from qwiki.health import HealthCheckError
+        from qwiki.pipelines.refresh_index import RefreshIndexPipeline
 
         click.echo("🔄 Refreshing index...")
-        IndexRefreshPipeline.run()
+        RefreshIndexPipeline.run()
         click.echo("\n✅ Index refreshed successfully!\n")
 
     except HealthCheckError as e:
-        click.echo(f"\n❌ Health Check Failed:\n", err=True)
+        click.echo("\n❌ Health Check Failed:\n", err=True)
         click.echo(f"{e}\n", err=True)
         click.echo("💡 Run 'qwiki health' to diagnose issues.\n", err=True)
         sys.exit(1)
     except FileNotFoundError as e:
-        click.echo(f"\n❌ Error: Index not found", err=True)
+        click.echo("\n❌ Error: Index not found", err=True)
         click.echo(f"   {e}\n", err=True)
         click.echo("💡 Run 'qwiki create' to build the index first.\n", err=True)
         sys.exit(1)
     except Exception as e:
         click.echo(f"\n❌ Error: {e}\n", err=True)
-        if '--verbose' in sys.argv or '-v' in sys.argv:
+        if "--verbose" in sys.argv or "-v" in sys.argv:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 
 
 @main.command()
 @click.confirmation_option(
-    prompt='⚠️  This will delete all index data (Postgres + local files). Continue?'
+    prompt="⚠️  This will delete all index data (Postgres + local files). Continue?"
 )
 def reset():
     """Delete all index data (Postgres + local files).
@@ -212,17 +214,18 @@ def reset():
         qwiki reset --yes
     """
     try:
-        from qwiki.storage.reset import reset_all
+        from qwiki.storage.reset import reset_all_storage
 
         click.echo("\n🗑️  Resetting all storage...")
-        reset_all()
+        reset_all_storage()
         click.echo("\n✅ All storage reset successfully!\n")
         click.echo("💡 Run 'qwiki create' to rebuild the index.\n")
 
     except Exception as e:
         click.echo(f"\n❌ Error: {e}\n", err=True)
-        if '--verbose' in sys.argv or '-v' in sys.argv:
+        if "--verbose" in sys.argv or "-v" in sys.argv:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 
@@ -241,8 +244,8 @@ def status():
         qwiki status
     """
     try:
-        from qwiki.index.service import IndexService
         from qwiki.config import config
+        from qwiki.index.service import IndexService
 
         click.echo()
 
@@ -254,10 +257,12 @@ def status():
             click.echo(f"   📂 Storage location: {config.INDEX_DIR}")
             click.echo(f"   📁 Documents directory: {config.DOCS_DIR_PATH}")
             click.echo(f"   🔍 Extension filter: {config.DOCS_EXTENSION}")
-            click.echo(f"   🗄️  Database: {config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}")
+            click.echo(
+                f"   🗄️  Database: {config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
+            )
             click.echo(f"   📊 Embeddings table: data_{config.EMBEDDINGS_TABLE}")
             click.echo()
-            click.echo("💡 Try: qwiki query \"your search term\"")
+            click.echo('💡 Try: qwiki query "your search term"')
         else:
             click.echo("❌ Index Status: Not Found\n")
             click.echo("   No index has been created yet.")
@@ -268,8 +273,9 @@ def status():
 
     except Exception as e:
         click.echo(f"\n❌ Error: {e}\n", err=True)
-        if '--verbose' in sys.argv or '-v' in sys.argv:
+        if "--verbose" in sys.argv or "-v" in sys.argv:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 
@@ -306,8 +312,9 @@ def config():
 
     except Exception as e:
         click.echo(f"\n❌ Error: {e}\n", err=True)
-        if '--verbose' in sys.argv or '-v' in sys.argv:
+        if "--verbose" in sys.argv or "-v" in sys.argv:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 
@@ -327,12 +334,11 @@ def health():
         qwiki health
     """
     try:
+        from qwiki.config import config
         from qwiki.health import (
             DatabaseHealthCheck,
             OllamaHealthCheck,
-            HealthCheckError,
         )
-        from qwiki.config import config
 
         click.echo("\n🏥 Running health checks...\n")
 
@@ -392,11 +398,12 @@ def health():
 
     except Exception as e:
         click.echo(f"\n❌ Health check error: {e}\n", err=True)
-        if '--verbose' in sys.argv or '-v' in sys.argv:
+        if "--verbose" in sys.argv or "-v" in sys.argv:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
