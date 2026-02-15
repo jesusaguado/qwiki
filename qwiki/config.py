@@ -16,6 +16,7 @@ import yaml
 from dotenv import load_dotenv
 from llama_index.core import Settings
 from llama_index.core.base.embeddings.base import BaseEmbedding
+from llama_index.core.node_parser import SentenceSplitter
 from llama_index.embeddings.ollama import OllamaEmbedding
 from platformdirs import user_config_dir
 from pydantic import BaseModel, Field, field_validator
@@ -462,5 +463,33 @@ def build_ollama_embedding_model() -> BaseEmbedding:
     return model
 
 
+def build_node_parser() -> SentenceSplitter:
+    """Build node parser configured for the embedding model's context length.
+
+    Uses 80% of the model's context length as chunk size to provide safety margin.
+    Sets overlap to 20% of chunk size to maintain context continuity.
+    """
+    cfg = load_config()
+    model_info = get_model_info(cfg.embedding_model)
+
+    # Use 80% of context length for safety margin
+    chunk_size = int(model_info.context_length * 0.8)
+
+    # Set overlap to 20% of chunk size
+    chunk_overlap = int(chunk_size * 0.2)
+
+    logger.info(
+        f"Configuring node parser for {cfg.embedding_model}: "
+        f"chunk_size={chunk_size} (80% of {model_info.context_length}), "
+        f"chunk_overlap={chunk_overlap}"
+    )
+
+    return SentenceSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+    )
+
+
 # Initialize LlamaIndex global settings
 Settings.embed_model = build_ollama_embedding_model()
+Settings.node_parser = build_node_parser()
