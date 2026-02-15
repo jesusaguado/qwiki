@@ -3,7 +3,7 @@ import logging
 from sqlalchemy import create_engine, text
 
 from src.config import config
-from src.documents.pipeline import DocumentLoadingPipeline
+from src.documents.load import load_documents
 from src.index.recreate import IndexRecreationPipeline
 
 logger = logging.getLogger(__name__)
@@ -13,7 +13,7 @@ class IndexRefreshPipeline:
     @staticmethod
     def run() -> None:
         index = IndexRecreationPipeline.run()
-        filesystem_documents = DocumentLoadingPipeline.run()
+        filesystem_documents = load_documents()
 
         # Get indexed documents from Postgres vector store
         # When using PGVectorStore, all data is in Postgres, not local docstore
@@ -55,7 +55,7 @@ class IndexRefreshPipeline:
         query = f"""
             SELECT DISTINCT
                 metadata_->>'ref_doc_id' as doc_id,
-                metadata_->>'{ config.HASH_FIELD_NAME}' as hash
+                metadata_->>'{config.HASH_FIELD_NAME}' as hash
             FROM data_{config.EMBEDDINGS_TABLE}
             WHERE metadata_->>'ref_doc_id' IS NOT NULL
         """
