@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, text
 logger = logging.getLogger(__name__)
 
 
-class DBResetPipeline:
+class StorageResetPipeline:
     @classmethod
     def run(cls):
         cls.reset_vector_store()

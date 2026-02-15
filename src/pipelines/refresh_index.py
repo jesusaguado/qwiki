@@ -40,7 +40,7 @@ class IndexRefreshPipeline:
 
         indexed_doc_ids_to_delete = indexed_doc_ids - filesystem_doc_ids
         for doc_id in indexed_doc_ids_to_delete:
-            msg = "fDe-indexing deleted doc {doc_id}"
+            msg = f"De-indexing deleted doc {doc_id}"
             logger.info(msg)
             index.delete_ref_doc(doc_id, delete_from_docstore=True)
         index.storage_context.persist(persist_dir=config.INDEX_DIR)
