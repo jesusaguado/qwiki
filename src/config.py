@@ -2,6 +2,9 @@ import os
 import logging
 from pathlib import Path
 from dotenv import load_dotenv
+from llama_index.core import Settings
+from llama_index.core.base.embeddings.base import BaseEmbedding
+from llama_index.embeddings.ollama import OllamaEmbedding
 
 ENV_FILE = Path(__file__).parent.parent / ".env"
 ENV_FILE_OVERRIDE = Path(__file__).parent.parent / ".env.local"
@@ -76,3 +79,12 @@ def load_environment_files() -> None:
 
 
 config = Config()
+
+
+def build_ollama_embedding_model() -> BaseEmbedding:
+    ollama_url = f"http://{config.OLLAMA_HOST}:{config.OLLAMA_PORT}"
+    model = OllamaEmbedding(model_name=config.EMBEDDING_MODEL, base_url=ollama_url)
+    return model
+
+
+Settings.embed_model = build_ollama_embedding_model()
