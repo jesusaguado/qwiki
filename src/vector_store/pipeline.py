@@ -4,8 +4,9 @@ from llama_index.vector_stores.postgres import PGVectorStore
 from config import config
 
 
-class VectorStoreBuilder:
+class VectorStoreBuildingPipeline:
     """Create the vector store connected to vector-capable DB"""
+
     @staticmethod
     def run() -> BasePydanticVectorStore:
         vs = PGVectorStore.from_params(
