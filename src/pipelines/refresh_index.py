@@ -1,10 +1,9 @@
 import logging
 
-from sqlalchemy import create_engine, text
-
 from src.config import config
 from src.documents.load import load_documents
 from src.index.service import IndexService
+from src.storage.vector_store import query_vector_store_doc_hash_map
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +16,7 @@ class IndexRefreshPipeline:
 
         # Get indexed documents from Postgres vector store
         # When using PGVectorStore, all data is in Postgres, not local docstore
-        indexed_hashes = IndexRefreshPipeline._get_indexed_hashes_from_postgres()
+        indexed_hashes = query_vector_store_doc_hash_map()
 
         for doc in filesystem_documents:
             sha_hash = doc.metadata[config.HASH_FIELD_NAME]
@@ -46,23 +45,3 @@ class IndexRefreshPipeline:
         index.storage_context.persist(persist_dir=config.INDEX_DIR)
         logger.info(f"Persisted docstore at {config.INDEX_DIR}")
 
-    @staticmethod
-    def _get_indexed_hashes_from_postgres() -> dict[str, str]:
-        """Query Postgres vector store to get all indexed documents and their hashes."""
-        db_url = f"postgresql://{config.DB_USER}:{config.DB_PASSWORD}@{config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
-        engine = create_engine(db_url)
-
-        query = f"""
-            SELECT DISTINCT
-                metadata_->>'ref_doc_id' as doc_id,
-                metadata_->>'{config.HASH_FIELD_NAME}' as hash
-            FROM data_{config.EMBEDDINGS_TABLE}
-            WHERE metadata_->>'ref_doc_id' IS NOT NULL
-        """
-
-        with engine.connect() as conn:
-            result = conn.execute(text(query))
-            indexed_hashes = {row[0]: row[1] for row in result if row[0] and row[1]}
-
-        logger.info(f"Found {len(indexed_hashes)} indexed documents in vector store")
-        return indexed_hashes
