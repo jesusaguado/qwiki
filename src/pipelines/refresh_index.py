@@ -22,14 +22,17 @@ class IndexRefreshPipeline:
         for doc in filesystem_documents:
             sha_hash = doc.metadata[config.HASH_FIELD_NAME]
 
-            if indexed_hashes.get(doc.doc_id) != sha_hash:
-                index.delete_ref_doc(doc.doc_id, delete_from_docstore=True)
-                new_version_of_doc = ...
-                index.insert(new_version_of_doc)
-                msg = f"Reindexing document {doc.doc_id}: hash changed"
+            if doc.doc_id not in indexed_hashes:
+                msg = f"Indexing new document {doc.doc_id}"
                 logger.info(msg)
+                index.insert(doc)
+            elif indexed_hashes.get(doc.doc_id) != sha_hash:
+                index.delete_ref_doc(doc.doc_id, delete_from_docstore=True)
+                msg = f"Reindexing document {doc.doc_id}: hash changed.\n\tOld hash: {indexed_hashes.get(doc.doc_id)}\n\tNew hash: {sha_hash}"
+                logger.info(msg)
+                index.insert(doc)
             else:
-                msg = f"Skipping {doc.doc_id}: hash unchanged"
+                msg = f"Skipping {doc.doc_id}: hash unchanged {sha_hash}"
                 logger.info(msg)
 
         indexed_doc_ids = set(indexed_hashes.keys())
@@ -40,3 +43,5 @@ class IndexRefreshPipeline:
             msg = "fDe-indexing deleted doc {doc_id}"
             logger.info(msg)
             index.delete_ref_doc(doc_id, delete_from_docstore=True)
+        index.storage_context.persist(persist_dir=config.INDEX_DIR)
+        logger.info(f"Persisted docstore at {config.INDEX_DIR}")
