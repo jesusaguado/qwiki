@@ -22,7 +22,9 @@ class IndexRecreationPipeline:
             vector_store=vs, persist_dir=config.INDEX_DIR, docstore=ds
         )
         ix = load_index_from_storage(sc)
-        logger.info(f"Loaded {len(ix.storage_context.docstore.docs)} documents")
+        # Note: When using PGVectorStore, docstore.json is empty (all data is in Postgres)
+        # Actual document count is queried from the vector store when needed
+        logger.info("Index loaded from storage (using PGVectorStore)")
         return ix
 
     @staticmethod
