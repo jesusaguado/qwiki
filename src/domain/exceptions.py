@@ -1,0 +1,2 @@
+class NoIndexConfiguredError(Exception):
+    pass

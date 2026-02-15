@@ -1,8 +1,12 @@
+import logging
+
 from llama_index.core import Document, StorageContext, VectorStoreIndex
 from llama_index.core.indices.base import BaseIndex
 
-from config import config
-from vector_store.pipeline import VectorStoreBuildingPipeline
+from src.config import config
+from src.vector_store.pipeline import VectorStoreBuildingPipeline
+
+logger = logging.getLogger(__name__)
 
 
 class IndexBootstrappingPipeline:
@@ -16,5 +20,7 @@ class IndexBootstrappingPipeline:
             docs,
             storage_context=sc,
         )
+        logging.info("Index created")
         sc.persist(persist_dir=config.INDEX_DIR)
+        logging.info(f"Docstore persisted at {config.INDEX_DIR}")
         return ix

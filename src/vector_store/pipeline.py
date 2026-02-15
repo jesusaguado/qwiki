@@ -1,7 +1,7 @@
 from llama_index.core.vector_stores.types import BasePydanticVectorStore
 from llama_index.vector_stores.postgres import PGVectorStore
 
-from config import config
+from src.config import config
 
 
 class VectorStoreBuildingPipeline:
