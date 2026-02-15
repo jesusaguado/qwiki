@@ -5,10 +5,11 @@ from config import config
 from vector_store_builder import VectorStoreBuilder
 
 
-class IndexInitializer:
+class IndexBootstrappingPipeline:
     """For first time building of the index"""
-    @staticmethod
-    def run(docs: list[Document]) -> BaseIndex:
+
+    @classmethod
+    def run(cls, docs: list[Document]) -> BaseIndex:
         vs = VectorStoreBuilder.run()
         sc = StorageContext.from_defaults(vector_store=vs)
         ix = VectorStoreIndex.from_documents(
