@@ -7,7 +7,7 @@ from llama_index.core.storage.docstore import SimpleDocumentStore
 
 from src.config import config
 from src.domain.exceptions import NoIndexConfiguredError
-from src.vector_store.pipeline import VectorStoreBuildingPipeline
+from src.storage.vector_store import create_vector_store
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +16,7 @@ class IndexRecreationPipeline:
     @classmethod
     def run(cls) -> BaseIndex:
         cls.check_docstore_exists()
-        vs = VectorStoreBuildingPipeline().run()
+        vs = create_vector_store()
         ds = SimpleDocumentStore.from_persist_dir(persist_dir=config.INDEX_DIR)
         sc = StorageContext.from_defaults(
             vector_store=vs, persist_dir=config.INDEX_DIR, docstore=ds

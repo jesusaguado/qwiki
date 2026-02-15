@@ -5,6 +5,7 @@ from llama_index.core.indices.base import BaseIndex
 from llama_index.core.storage.docstore import SimpleDocumentStore
 
 from src.config import config
+from src.storage.vector_store import create_vector_store
 from src.vector_store.pipeline import VectorStoreBuildingPipeline
 
 logger = logging.getLogger(__name__)
@@ -15,7 +16,7 @@ class IndexBootstrappingPipeline:
 
     @classmethod
     def run(cls, docs: list[Document]) -> BaseIndex:
-        vs = VectorStoreBuildingPipeline.run()
+        vs = create_vector_store()
         ds = SimpleDocumentStore()
         sc = StorageContext.from_defaults(
             docstore=ds,
