@@ -16,6 +16,7 @@ def reset_vector_store() -> None:
     logger.info(f"Deleted table data_{config.EMBEDDINGS_TABLE}")
 
 
+# FIXME: deprecating in-disk docstore
 def reset_docstore() -> None:
     path = config.INDEX_DIR
     if path.exists():
