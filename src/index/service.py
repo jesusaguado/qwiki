@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 
 from llama_index.core import (
     Document,
@@ -8,6 +9,7 @@ from llama_index.core import (
 )
 from llama_index.core.indices.base import BaseIndex
 from llama_index.core.storage.docstore import SimpleDocumentStore
+from sqlalchemy import create_engine, inspect, text
 
 from src.config import config
 from src.storage.vector_store import (
@@ -49,9 +51,38 @@ class IndexService:
         logger.info("Index loaded from storage (using PGVectorStore)")
         return ix
 
-    def exists(self) -> bool:
+    @staticmethod
+    def exists() -> bool:
         """Check if index exists"""
-        pass
+        index_store_file = Path(config.INDEX_DIR) / "index_store.json"
+        if not index_store_file.exists():
+            logger.debug("Index does not exist: no index_store.json")
+            return False
+
+        try:
+            db_url = f"postgresql://{config.DB_USER}:{config.DB_PASSWORD}@{config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
+            engine = create_engine(db_url)
+            table_name = f"data_{config.EMBEDDINGS_TABLE}"
+
+            inspector = inspect(engine)
+            if table_name not in inspector.get_table_names():
+                logger.debug(f"Index does not exist: table {table_name} not found")
+                return False
+
+            with engine.connect() as conn:
+                result = conn.execute(text(f"SELECT COUNT(*) FROM {table_name}"))
+                count = result.scalar()
+
+                if count == 0:
+                    logger.debug(f"Index exists but is empty: {table_name} has 0 rows")
+                    return False
+
+            logger.debug(f"Index exists: {count} embeddings in {table_name}")
+            return True
+
+        except Exception as e:
+            logger.debug(f"Index does not exist: DB check failed - {e}")
+            return False
 
     @staticmethod
     def get_indexed_documents() -> dict[str, str]:
