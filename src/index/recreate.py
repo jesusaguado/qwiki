@@ -1,11 +1,15 @@
+import logging
 from pathlib import Path
 
 from llama_index.core import StorageContext, load_index_from_storage
 from llama_index.core.indices.base import BaseIndex
+from llama_index.core.storage.docstore import SimpleDocumentStore
 
 from src.config import config
 from src.domain.exceptions import NoIndexConfiguredError
 from src.vector_store.pipeline import VectorStoreBuildingPipeline
+
+logger = logging.getLogger(__name__)
 
 
 class IndexRecreationPipeline:
@@ -13,8 +17,12 @@ class IndexRecreationPipeline:
     def run(cls) -> BaseIndex:
         cls.check_docstore_exists()
         vs = VectorStoreBuildingPipeline().run()
-        sc = StorageContext.from_defaults(vector_store=vs, persist_dir=config.INDEX_DIR)
+        ds = SimpleDocumentStore.from_persist_dir(persist_dir=config.INDEX_DIR)
+        sc = StorageContext.from_defaults(
+            vector_store=vs, persist_dir=config.INDEX_DIR, docstore=ds
+        )
         ix = load_index_from_storage(sc)
+        logger.info(f"Loaded {len(ix.storage_context.docstore.docs)} documents")
         return ix
 
     @staticmethod
