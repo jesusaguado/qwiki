@@ -11,8 +11,8 @@ from llama_index.core.indices.base import BaseIndex
 from llama_index.core.storage.docstore import SimpleDocumentStore
 from sqlalchemy import create_engine, inspect, text
 
-from src.config import config
-from src.storage.vector_store import (
+from qwiki.config import config
+from qwiki.storage.vector_store import (
     create_vector_store,
     query_vector_store_doc_hash_map,
 )

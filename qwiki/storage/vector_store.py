@@ -1,8 +1,8 @@
 from llama_index.vector_stores.postgres import PGVectorStore
 from sqlalchemy import create_engine, text
 
-from src.config import config
-from src.domain.exceptions import DBReadError
+from qwiki.config import config
+from qwiki.domain.exceptions import DBReadError
 
 
 def create_vector_store() -> PGVectorStore:

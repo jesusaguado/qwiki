@@ -1,9 +1,10 @@
 import logging
 
-from src.config import config
-from src.documents.load import load_documents
-from src.index.service import IndexService
-from src.storage.vector_store import query_vector_store_doc_hash_map
+from qwiki.config import config
+from qwiki.documents.load import load_documents
+from qwiki.health import HealthChecker
+from qwiki.index.service import IndexService
+from qwiki.storage.vector_store import query_vector_store_doc_hash_map
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,9 @@ class RefreshIndexPipelineError(Exception):
 class RefreshIndexPipeline:
     @staticmethod
     def run() -> None:
+        # Health checks: DB connection + table exists + Ollama service + model
+        HealthChecker.check_for_refresh()
+
         if not IndexService.exists():
             raise RefreshIndexPipelineError("Index does not exist. Create it first.")
         index = IndexService.load()

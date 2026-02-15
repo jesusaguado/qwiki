@@ -3,8 +3,8 @@ from pathlib import Path
 
 from llama_index.core import Document, SimpleDirectoryReader
 
-from src.config import config
-from src.documents.hash import FileHasher
+from qwiki.config import config
+from qwiki.documents.hash import FileHasher
 
 logger = logging.getLogger(__name__)
 

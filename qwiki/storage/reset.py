@@ -3,7 +3,7 @@ import shutil
 
 from sqlalchemy import create_engine, text
 
-from src.config import config
+from qwiki.config import config
 
 logger = logging.getLogger(__name__)
 

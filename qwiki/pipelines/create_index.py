@@ -1,5 +1,6 @@
-from src.documents.load import load_documents
-from src.index.service import IndexService
+from qwiki.documents.load import load_documents
+from qwiki.health import HealthChecker
+from qwiki.index.service import IndexService
 
 
 class CreateIndexPipelineError(Exception):
@@ -9,6 +10,9 @@ class CreateIndexPipelineError(Exception):
 class CreateIndexPipeline:
     @staticmethod
     def run() -> None:
+        # Health checks: DB connection + Ollama service + model
+        HealthChecker.check_for_create()
+
         if IndexService.exists():
             raise CreateIndexPipelineError(
                 "Index already exist. Reset index, or refresh it."

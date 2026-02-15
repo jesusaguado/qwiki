@@ -1,7 +1,7 @@
 import logging
 
-from src.index.service import IndexService
-from src.storage.reset import reset_all_storage
+from qwiki.index.service import IndexService
+from qwiki.storage.reset import reset_all_storage
 
 logger = logging.getLogger(__name__)
 
