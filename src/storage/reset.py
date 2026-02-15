@@ -1,12 +1,14 @@
 import logging
 import shutil
-from src.config import config
+
 from sqlalchemy import create_engine, text
+
+from src.config import config
 
 logger = logging.getLogger(__name__)
 
 
-def reset_vector_store() -> None:
+def reset_vector_storage() -> None:
     db_url = f"postgresql://{config.DB_USER}:{config.DB_PASSWORD}@{config.DB_HOST}:{config.DB_PORT}/{config.DB_NAME}"
     engine = create_engine(db_url)
     with engine.connect() as conn:
@@ -16,16 +18,15 @@ def reset_vector_store() -> None:
     logger.info(f"Deleted table data_{config.EMBEDDINGS_TABLE}")
 
 
-# FIXME: deprecating in-disk docstore
-def reset_docstore() -> None:
+def reset_index_storage() -> None:
     path = config.INDEX_DIR
     if path.exists():
         shutil.rmtree(path)
-        logger.info(f"Deleted docstore at {config.INDEX_DIR}")
+        logger.info(f"Deleted index storage at {config.INDEX_DIR}")
     else:
-        logger.info("No docstore found to delete")
+        logger.info("No index storage found to delete")
 
 
-def reset_all():
-    reset_vector_store()
-    reset_docstore()
+def reset_all_storage():
+    reset_vector_storage()
+    reset_index_storage()
