@@ -15,6 +15,7 @@ def load_documents() -> list[Document]:
         filename_as_id=True,
         recursive=True,
         required_exts=[config.DOCS_EXTENSION],
+        exclude_hidden=False,
     )
     docs = reader.load_data()
     for doc in docs:
