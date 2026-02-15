@@ -16,5 +16,5 @@ class DocumentLoadingPipeline:
         docs = reader.load_data()
         for doc in docs:
             sha_hash = FileHasher.hash(doc.metadata["file_path"])
-            doc.metadata["sha256_hash"] = sha_hash
+            doc.metadata[config.HASH_FIELD_NAME] = sha_hash
         return docs

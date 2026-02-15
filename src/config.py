@@ -23,6 +23,7 @@ class Config:
     DOCS_DIR_PATH: Path
     DOCS_EXTENSION: str
     INDEX_DIR: Path
+    HASH_FIELD_NAME: str
 
     def __init__(self) -> None:
         load_environment_files()
@@ -41,6 +42,7 @@ class Config:
         self.DOCS_DIR_PATH = self.setup_dir()
         self.DOCS_EXTENSION = os.environ["DOCUMENTATION_EXTENSION"]
         self.INDEX_DIR = self.setup_index_dir()
+        self.HASH_FIELD_NAME = os.getenv("HASH_FIELD_NAME", "hash_sha256")
 
     @staticmethod
     def setup_dir() -> Path:
