@@ -4,7 +4,7 @@ from sqlalchemy import create_engine, text
 
 from src.config import config
 from src.documents.load import load_documents
-from src.index.recreate import IndexRecreationPipeline
+from src.index.service import IndexService
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 class IndexRefreshPipeline:
     @staticmethod
     def run() -> None:
-        index = IndexRecreationPipeline.run()
+        index = IndexService.load()
         filesystem_documents = load_documents()
 
         # Get indexed documents from Postgres vector store

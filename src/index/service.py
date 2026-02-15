@@ -1,6 +1,12 @@
 import logging
 
-from llama_index.core import Document, StorageContext, VectorStoreIndex
+from llama_index.core import (
+    Document,
+    StorageContext,
+    VectorStoreIndex,
+    load_index_from_storage,
+)
+from llama_index.core.indices.base import BaseIndex
 from llama_index.core.storage.docstore import SimpleDocumentStore
 
 from src.config import config
@@ -11,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 class IndexService:
     @staticmethod
-    def create(documents: list[Document]) -> VectorStoreIndex:
+    def create(documents: list[Document]) -> BaseIndex:
         """Creates new index from documents"""
         vs = create_vector_store()
         ds = SimpleDocumentStore()
@@ -28,9 +34,17 @@ class IndexService:
         logger.info("Index persisted")
         return ix
 
-    def load(self) -> VectorStoreIndex:
+    @staticmethod
+    def load() -> BaseIndex:
         """Loads existing index"""
-        pass
+        vs = create_vector_store()
+        ds = SimpleDocumentStore.from_persist_dir(persist_dir=config.INDEX_DIR)
+        sc = StorageContext.from_defaults(
+            vector_store=vs, persist_dir=config.INDEX_DIR, docstore=ds
+        )
+        ix = load_index_from_storage(sc)
+        logger.info("Index loaded from storage (using PGVectorStore)")
+        return ix
 
     def exists(self) -> bool:
         """Check if index exists"""

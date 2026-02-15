@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from src.domain.index_query_result import IndexQueryResult
-from src.index.recreate import IndexRecreationPipeline
+from src.index.service import IndexService
 
 DEFAULT_TOP_K = 3
 
@@ -9,7 +9,7 @@ DEFAULT_TOP_K = 3
 class QueryIndexPipeline:
     @staticmethod
     def run(query: str, top_k: int = DEFAULT_TOP_K) -> list[IndexQueryResult]:
-        index = IndexRecreationPipeline.run()
+        index = IndexService.load()
         retriever = index.as_retriever(similarity_top_k=top_k)
 
         nodes = retriever.retrieve(query)
