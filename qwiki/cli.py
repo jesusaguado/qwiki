@@ -284,35 +284,372 @@ def status():
         sys.exit(1)
 
 
-@main.command()
+@main.group()
 def config():
-    """Show current configuration.
+    """Manage qwiki configuration.
 
-    Displays all environment variables and their values.
+    Configure embedding models, database connections, and other settings.
 
     Examples:
 
-        qwiki config
+        qwiki config list
+        qwiki config get embedding-model
+        qwiki config set embedding-model nomic-embed-text
+    """
+    pass
+
+
+@config.command("list")
+def config_list():
+    """Show current configuration.
+
+    Displays all configuration values and their sources.
+
+    Examples:
+
+        qwiki config list
     """
     try:
-        from qwiki.config import config as cfg
+        from qwiki.config import load_config, is_dev_environment, CONFIG_FILE
+
+        cfg = load_config()
 
         click.echo("\n📋 Configuration:\n")
-        click.echo(f"   DOCUMENTATION_DIRECTORY: {cfg.DOCS_DIR_PATH}")
-        click.echo(f"   DOCUMENTATION_EXTENSION: {cfg.DOCS_EXTENSION}")
-        click.echo(f"   INDEX_DIR: {cfg.INDEX_DIR}")
+
+        # Embedding settings
+        click.echo("🔧 Embedding:")
+        click.echo(f"   Model:      {cfg.embedding_model}")
+        click.echo(f"   Dimension:  {cfg.embedding_dimension}")
         click.echo()
-        click.echo(f"   OLLAMA_HOST: {cfg.OLLAMA_HOST}")
-        click.echo(f"   OLLAMA_PORT: {cfg.OLLAMA_PORT}")
-        click.echo(f"   EMBEDDING_MODEL: {cfg.EMBEDDING_MODEL}")
+
+        # Ollama settings
+        click.echo("🦙 Ollama:")
+        click.echo(f"   Host:       {cfg.ollama_host}")
+        click.echo(f"   Port:       {cfg.ollama_port}")
+        click.echo(f"   URL:        {cfg.ollama_url}")
         click.echo()
-        click.echo(f"   POSTGRES_HOST: {cfg.DB_HOST}")
-        click.echo(f"   POSTGRES_PORT: {cfg.DB_PORT}")
-        click.echo(f"   POSTGRES_DB: {cfg.DB_NAME}")
-        click.echo(f"   POSTGRES_USER: {cfg.DB_USER}")
-        click.echo(f"   EMBEDDINGS_TABLE: {cfg.EMBEDDINGS_TABLE}")
-        click.echo(f"   EMBEDDINGS_DIM: {cfg.EMBEDDINGS_DIM}")
+
+        # Database settings
+        click.echo("🗄️  Database:")
+        click.echo(f"   Host:       {cfg.db_host}")
+        click.echo(f"   Port:       {cfg.db_port}")
+        click.echo(f"   Database:   {cfg.db_name}")
+        click.echo(f"   User:       {cfg.db_user}")
         click.echo()
+
+        # Document settings
+        click.echo("📚 Documents:")
+        if cfg.docs_directory:
+            click.echo(f"   Directory:  {cfg.docs_directory}")
+        else:
+            click.echo(f"   Directory:  (not set)")
+        click.echo(f"   Extension:  {cfg.docs_extension}")
+        click.echo()
+
+        # Storage settings
+        click.echo("💾 Storage:")
+        click.echo(f"   Index dir:  {cfg.index_dir_path}")
+        click.echo()
+
+        # Configuration source
+        is_dev = is_dev_environment()
+        if is_dev:
+            click.echo("ℹ️  Running in dev mode (.env.local enabled)")
+        else:
+            if CONFIG_FILE.exists():
+                click.echo(f"ℹ️  Config file: {CONFIG_FILE}")
+            else:
+                click.echo("ℹ️  Using default configuration (no config file)")
+        click.echo()
+
+    except Exception as e:
+        click.echo(f"\n❌ Error: {e}\n", err=True)
+        if "--verbose" in sys.argv or "-v" in sys.argv:
+            import traceback
+
+            traceback.print_exc()
+        sys.exit(1)
+
+
+@config.command("get")
+@click.argument("key")
+def config_get(key: str):
+    """Get a configuration value.
+
+    KEY: Configuration key (e.g., embedding-model, ollama-host)
+
+    Examples:
+
+        qwiki config get embedding-model
+        qwiki config get ollama-host
+    """
+    try:
+        from qwiki.config import load_config
+
+        cfg = load_config()
+
+        # Map kebab-case CLI keys to config attributes
+        key_mapping = {
+            "embedding-model": cfg.embedding_model,
+            "embedding-dimension": cfg.embedding_dimension,
+            "ollama-host": cfg.ollama_host,
+            "ollama-port": cfg.ollama_port,
+            "db-host": cfg.db_host,
+            "db-port": cfg.db_port,
+            "db-name": cfg.db_name,
+            "db-user": cfg.db_user,
+            "docs-directory": cfg.docs_directory or "(not set)",
+            "docs-extension": cfg.docs_extension,
+            "index-dir": str(cfg.index_dir_path),
+        }
+
+        if key not in key_mapping:
+            click.echo(f"\n❌ Unknown config key: {key}\n", err=True)
+            click.echo("Available keys:", err=True)
+            for k in sorted(key_mapping.keys()):
+                click.echo(f"  - {k}", err=True)
+            click.echo()
+            sys.exit(1)
+
+        click.echo(key_mapping[key])
+
+    except Exception as e:
+        click.echo(f"\n❌ Error: {e}\n", err=True)
+        if "--verbose" in sys.argv or "-v" in sys.argv:
+            import traceback
+
+            traceback.print_exc()
+        sys.exit(1)
+
+
+@config.command("set")
+@click.argument("key")
+@click.argument("value")
+def config_set(key: str, value: str):
+    """Set a configuration value.
+
+    KEY: Configuration key (e.g., embedding-model)
+    VALUE: New value
+
+    Examples:
+
+        qwiki config set embedding-model nomic-embed-text
+        qwiki config set ollama-host localhost
+    """
+    try:
+        from qwiki.config import load_config, save_to_yaml_file, CONFIG_FILE
+
+        # Load current config
+        cfg = load_config()
+
+        # Map kebab-case CLI keys to config dict keys
+        key_mapping = {
+            "embedding-model": "embedding_model",
+            "ollama-host": "ollama_host",
+            "ollama-port": "ollama_port",
+            "db-host": "db_host",
+            "db-port": "db_port",
+            "db-name": "db_name",
+            "db-user": "db_user",
+            "db-password": "db_password",
+            "docs-directory": "docs_directory",
+            "docs-extension": "docs_extension",
+            "index-dir": "index_dir",
+        }
+
+        if key not in key_mapping:
+            click.echo(f"\n❌ Unknown config key: {key}\n", err=True)
+            click.echo("Available keys:", err=True)
+            for k in sorted(key_mapping.keys()):
+                click.echo(f"  - {k}", err=True)
+            click.echo()
+            sys.exit(1)
+
+        config_key = key_mapping[key]
+
+        # Special handling for embedding model changes
+        if key == "embedding-model":
+            from qwiki.config import SUPPORTED_MODELS
+
+            if value not in SUPPORTED_MODELS:
+                click.echo(f"\n❌ Unsupported embedding model: {value}\n", err=True)
+                click.echo("Supported models:", err=True)
+                for model_name, info in SUPPORTED_MODELS.items():
+                    click.echo(
+                        f"  - {model_name} ({info.dimension} dims): {info.description}",
+                        err=True,
+                    )
+                click.echo()
+                sys.exit(1)
+
+            old_model = cfg.embedding_model
+            old_dim = cfg.embedding_dimension
+            new_dim = SUPPORTED_MODELS[value].dimension
+
+            if old_dim != new_dim:
+                click.echo(f"\n⚠️  Warning: Changing embedding model", err=True)
+                click.echo(
+                    f"   Current: {old_model} ({old_dim} dimensions)", err=True
+                )
+                click.echo(f"   New:     {value} ({new_dim} dimensions)", err=True)
+                click.echo()
+                click.echo(
+                    "   This requires rebuilding the database and reindexing all documents!",
+                    err=True,
+                )
+                click.echo(
+                    "   All existing embeddings will be incompatible.\n", err=True
+                )
+
+                if not click.confirm("Do you want to continue?"):
+                    click.echo("\n❌ Cancelled.\n")
+                    sys.exit(0)
+
+                click.echo("\n⚠️  After changing the model, you must:")
+                click.echo("   1. Run: qwiki reset --yes")
+                click.echo("   2. Run: qwiki create")
+                click.echo()
+
+        # Build config dict from current config
+        config_dict = {
+            "embedding_model": cfg.embedding_model,
+            "ollama_host": cfg.ollama_host,
+            "ollama_port": cfg.ollama_port,
+            "db_host": cfg.db_host,
+            "db_port": cfg.db_port,
+            "db_name": cfg.db_name,
+            "db_user": cfg.db_user,
+            "db_password": cfg.db_password,
+            "docs_directory": cfg.docs_directory,
+            "docs_extension": cfg.docs_extension,
+            "index_dir": cfg.index_dir,
+        }
+
+        # Update the value
+        config_dict[config_key] = value
+
+        # Save to YAML file
+        save_to_yaml_file(config_dict)
+
+        click.echo(f"\n✅ Configuration updated: {key} = {value}")
+        click.echo(f"   Saved to: {CONFIG_FILE}\n")
+
+    except Exception as e:
+        click.echo(f"\n❌ Error: {e}\n", err=True)
+        if "--verbose" in sys.argv or "-v" in sys.argv:
+            import traceback
+
+            traceback.print_exc()
+        sys.exit(1)
+
+
+@config.command("models")
+def config_models():
+    """Show available embedding models.
+
+    Displays all supported embedding models with their characteristics.
+
+    Examples:
+
+        qwiki config models
+    """
+    try:
+        from qwiki.config import SUPPORTED_MODELS, load_config
+
+        cfg = load_config()
+        current_model = cfg.embedding_model
+
+        click.echo("\n🔧 Available Embedding Models:\n")
+
+        for model_name, info in SUPPORTED_MODELS.items():
+            marker = "✓" if model_name == current_model else " "
+            click.echo(f"  [{marker}] {model_name}")
+            click.echo(f"      Dimensions:  {info.dimension}")
+            click.echo(f"      Context:     {info.context_length} tokens")
+            click.echo(f"      RAM Usage:   {info.ram_usage}")
+            click.echo(f"      Performance: {info.performance}")
+            click.echo(f"      {info.description}")
+            click.echo()
+
+        click.echo("💡 To change model: qwiki config set embedding-model <model-name>\n")
+
+    except Exception as e:
+        click.echo(f"\n❌ Error: {e}\n", err=True)
+        if "--verbose" in sys.argv or "-v" in sys.argv:
+            import traceback
+
+            traceback.print_exc()
+        sys.exit(1)
+
+
+@config.command("reset")
+@click.confirmation_option(
+    prompt="⚠️  This will reset config to defaults. Continue?"
+)
+def config_reset():
+    """Reset configuration to defaults.
+
+    Deletes the config file and reverts to built-in defaults.
+
+    Examples:
+
+        qwiki config reset
+    """
+    try:
+        from qwiki.config import CONFIG_FILE
+
+        if CONFIG_FILE.exists():
+            CONFIG_FILE.unlink()
+            click.echo(f"\n✅ Configuration reset to defaults")
+            click.echo(f"   Deleted: {CONFIG_FILE}\n")
+        else:
+            click.echo("\n⚠️  No config file found (already using defaults)\n")
+
+    except Exception as e:
+        click.echo(f"\n❌ Error: {e}\n", err=True)
+        if "--verbose" in sys.argv or "-v" in sys.argv:
+            import traceback
+
+            traceback.print_exc()
+        sys.exit(1)
+
+
+@config.command("import-from-env")
+def config_import_from_env():
+    """Import configuration from .env.local file.
+
+    Migrates settings from .env.local to config.yaml.
+
+    Examples:
+
+        qwiki config import-from-env
+    """
+    try:
+        from qwiki.config import (
+            ENV_FILE_OVERRIDE,
+            load_from_env_file,
+            save_to_yaml_file,
+            CONFIG_FILE,
+        )
+
+        if not ENV_FILE_OVERRIDE.exists():
+            click.echo(f"\n❌ .env.local file not found at {ENV_FILE_OVERRIDE}\n", err=True)
+            sys.exit(1)
+
+        # Load config from .env.local
+        config_dict = load_from_env_file()
+
+        if not config_dict:
+            click.echo("\n⚠️  No configuration found in .env.local\n", err=True)
+            sys.exit(1)
+
+        # Save to YAML
+        save_to_yaml_file(config_dict)
+
+        click.echo("\n✅ Configuration imported from .env.local")
+        click.echo(f"   Source: {ENV_FILE_OVERRIDE}")
+        click.echo(f"   Target: {CONFIG_FILE}")
+        click.echo(f"\n   Imported {len(config_dict)} settings\n")
 
     except Exception as e:
         click.echo(f"\n❌ Error: {e}\n", err=True)

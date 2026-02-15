@@ -1,90 +1,466 @@
-import os
+"""Configuration management for qwiki.
+
+Supports multiple configuration sources with priority chain:
+1. CLI flags (highest priority)
+2. Config file (~/.config/qwiki/config.yaml)
+3. .env.local (dev environment)
+4. Built-in defaults (lowest priority)
+"""
+
 import logging
+import os
 from pathlib import Path
+from typing import Any, Dict, Optional
+
+import yaml
 from dotenv import load_dotenv
 from llama_index.core import Settings
 from llama_index.core.base.embeddings.base import BaseEmbedding
 from llama_index.embeddings.ollama import OllamaEmbedding
-
-ENV_FILE = Path(__file__).parent.parent / ".env"
-ENV_FILE_OVERRIDE = Path(__file__).parent.parent / ".env.local"
+from platformdirs import user_config_dir
+from pydantic import BaseModel, Field, field_validator
 
 logger = logging.getLogger(__name__)
 
+# Legacy .env file paths (for backward compatibility)
+ENV_FILE = Path(__file__).parent.parent / ".env"
+ENV_FILE_OVERRIDE = Path(__file__).parent.parent / ".env.local"
 
-class Config:
-    OLLAMA_HOST: str
-    OLLAMA_PORT: str
-    EMBEDDING_MODEL: str
-    DB_USER: str
-    DB_PASSWORD: str
-    DB_HOST: str
-    DB_PORT: str
-    DB_NAME: str
-    EMBEDDINGS_TABLE: str
-    EMBEDDINGS_DIM: int
-    DOCS_DIR_PATH: Path
-    DOCS_EXTENSION: str
-    INDEX_DIR: Path
-    HASH_FIELD_NAME: str
+# XDG-compliant config path
+CONFIG_DIR = Path(user_config_dir("qwiki"))
+CONFIG_FILE = CONFIG_DIR / "config.yaml"
 
-    def __init__(self) -> None:
-        load_environment_files()
-        self.OLLAMA_HOST = os.environ["OLLAMA_HOST"]
-        self.OLLAMA_PORT = os.environ["OLLAMA_PORT"]
-        self.EMBEDDING_MODEL = os.environ["EMBEDDING_MODEL"]
-        self.DB_USER = os.environ["POSTGRES_USER"]
-        self.DB_PASSWORD = os.environ["POSTGRES_PASSWORD"]
-        self.DB_HOST = os.environ["POSTGRES_HOST"]
-        self.DB_PORT = os.environ["POSTGRES_PORT"]
-        self.DB_NAME = os.environ["POSTGRES_DB"]
-        self.EMBEDDINGS_TABLE = os.environ["EMBEDDINGS_TABLE"]
-        self.KVSTORE_TABLE = os.environ["KVSTORE_TABLE"]
-        self.DOCSTORE_TABLE = os.environ["DOCSTORE_TABLE"]
-        self.EMBEDDINGS_DIM = int(os.environ["EMBEDDINGS_DIM"])
-        self.DOCS_DIR_PATH = self.setup_dir()
-        self.DOCS_EXTENSION = os.environ["DOCUMENTATION_EXTENSION"]
-        self.INDEX_DIR = self.setup_index_dir()
-        self.HASH_FIELD_NAME = os.getenv("HASH_FIELD_NAME", "hash_sha256")
 
-    @staticmethod
-    def setup_dir() -> Path:
-        docs_dir_str = os.environ["DOCUMENTATION_DIRECTORY"]
-        if not docs_dir_str:
-            raise ValueError("Empty DOCUMENTATION_DIRECTORY env var")
-        path = Path(docs_dir_str)
-        if not path.exists() or not path.is_dir():
-            raise NotADirectoryError(str(path.resolve()))
+# ============================================================================
+# EMBEDDING MODEL REGISTRY
+# ============================================================================
+
+class EmbeddingModelInfo(BaseModel):
+    """Metadata for a supported embedding model."""
+    dimension: int
+    description: str
+    ram_usage: str
+    performance: str
+    context_length: int = 2048
+
+
+SUPPORTED_MODELS: Dict[str, EmbeddingModelInfo] = {
+    "all-minilm": EmbeddingModelInfo(
+        dimension=384,
+        description="Lightweight and fast",
+        ram_usage="~100MB",
+        performance="good",
+        context_length=512,
+    ),
+    "nomic-embed-text": EmbeddingModelInfo(
+        dimension=768,
+        description="Balanced performance and quality (recommended)",
+        ram_usage="~500MB",
+        performance="very good",
+        context_length=8192,
+    ),
+    "mxbai-embed-large": EmbeddingModelInfo(
+        dimension=1024,
+        description="Best quality, higher resource usage",
+        ram_usage="~2GB",
+        performance="excellent",
+        context_length=512,
+    ),
+}
+
+
+def get_model_dimension(model_name: str) -> int:
+    """Get embedding dimension for a model."""
+    if model_name not in SUPPORTED_MODELS:
+        raise ValueError(
+            f"Unsupported embedding model: {model_name}. "
+            f"Supported models: {', '.join(SUPPORTED_MODELS.keys())}"
+        )
+    return SUPPORTED_MODELS[model_name].dimension
+
+
+def get_model_info(model_name: str) -> EmbeddingModelInfo:
+    """Get full info for a model."""
+    if model_name not in SUPPORTED_MODELS:
+        raise ValueError(
+            f"Unsupported embedding model: {model_name}. "
+            f"Supported models: {', '.join(SUPPORTED_MODELS.keys())}"
+        )
+    return SUPPORTED_MODELS[model_name]
+
+
+# ============================================================================
+# CONFIGURATION MODEL
+# ============================================================================
+
+class QwikiConfig(BaseModel):
+    """qwiki configuration with validation."""
+
+    # Embedding settings
+    embedding_model: str = Field(default="nomic-embed-text")
+
+    # Database settings
+    database_url: Optional[str] = Field(default=None)
+    db_host: str = Field(default="localhost")
+    db_port: int = Field(default=5432)
+    db_name: str = Field(default="postgres")
+    db_user: str = Field(default="postgres")
+    db_password: str = Field(default="password")
+
+    # Ollama settings
+    ollama_host: str = Field(default="localhost")
+    ollama_port: int = Field(default=11434)
+
+    # Document settings
+    docs_directory: Optional[str] = Field(default=None)
+    docs_extension: str = Field(default=".md")
+
+    # Storage settings
+    index_dir: Optional[str] = Field(default=None)
+
+    # Internal settings (LlamaIndex table names)
+    embeddings_table: str = Field(default="embeddings")
+    docstore_table: str = Field(default="docstore")
+    kvstore_table: str = Field(default="kv_store")
+    hash_field_name: str = Field(default="hash_sha256")
+
+    @field_validator("embedding_model")
+    @classmethod
+    def validate_embedding_model(cls, v: str) -> str:
+        """Validate that the embedding model is supported."""
+        if v not in SUPPORTED_MODELS:
+            raise ValueError(
+                f"Unsupported embedding model: {v}. "
+                f"Supported models: {', '.join(SUPPORTED_MODELS.keys())}"
+            )
+        return v
+
+    @property
+    def embedding_dimension(self) -> int:
+        """Get the embedding dimension for the configured model."""
+        return get_model_dimension(self.embedding_model)
+
+    @property
+    def postgres_url(self) -> str:
+        """Build PostgreSQL connection URL."""
+        if self.database_url:
+            return self.database_url
+        return f"postgresql://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
+
+    @property
+    def ollama_url(self) -> str:
+        """Build Ollama base URL."""
+        return f"http://{self.ollama_host}:{self.ollama_port}"
+
+    @property
+    def docs_dir_path(self) -> Path:
+        """Get documents directory as Path."""
+        if not self.docs_directory:
+            raise ValueError("docs_directory is not set")
+        path = Path(self.docs_directory).expanduser()
+        if not path.exists():
+            raise NotADirectoryError(f"Documents directory does not exist: {path}")
         return path
 
-    @staticmethod
-    def setup_index_dir() -> Path:
-        index_dir_str = os.environ["INDEX_DIR"]
-        if not index_dir_str:
-            raise ValueError("Empty INDEX_DIR env var")
-        path = Path(index_dir_str)
-        return path
+    @property
+    def index_dir_path(self) -> Path:
+        """Get index directory as Path."""
+        if not self.index_dir:
+            # Default to ~/.cache/qwiki/
+            from platformdirs import user_cache_dir
+            return Path(user_cache_dir("qwiki")) / ".storage"
+        return Path(self.index_dir).expanduser()
 
 
-def load_environment_files() -> None:
-    """Loads environment variables from files"""
+# ============================================================================
+# CONFIGURATION LOADING
+# ============================================================================
+
+def is_dev_environment() -> bool:
+    """Check if running in development environment."""
+    project_root = Path(__file__).parent.parent
+
+    # Check if .git directory exists
+    if (project_root / ".git").exists():
+        return True
+
+    # Check if installed in editable mode
+    # When installed with pip install -e, the package is symlinked
+    try:
+        import qwiki
+        qwiki_path = Path(qwiki.__file__).parent
+        # If qwiki path is inside a git repo, it's editable
+        if (qwiki_path.parent / ".git").exists():
+            return True
+    except Exception:
+        pass
+
+    return False
+
+
+def load_from_env_file() -> Dict[str, Any]:
+    """Load configuration from .env files (dev environment only)."""
+    config_dict = {}
+
+    # Load .env.local if it exists (takes precedence)
     if ENV_FILE_OVERRIDE.exists():
         load_dotenv(ENV_FILE_OVERRIDE.resolve())
-        logger.info(f"Loaded custom env file from {ENV_FILE_OVERRIDE.resolve()}")
+        logger.info(f"Loaded .env.local from {ENV_FILE_OVERRIDE.resolve()}")
     elif ENV_FILE.exists():
         load_dotenv(ENV_FILE.resolve())
-        logger.warning(f"Loaded template env file from {ENV_FILE.resolve()}")
+        logger.info(f"Loaded .env from {ENV_FILE.resolve()}")
     else:
-        raise FileNotFoundError("No env file sourced for environment variables!")
+        return config_dict
+
+    # Map environment variables to config keys
+    env_mapping = {
+        "EMBEDDING_MODEL": "embedding_model",
+        "POSTGRES_HOST": "db_host",
+        "POSTGRES_PORT": "db_port",
+        "POSTGRES_DB": "db_name",
+        "POSTGRES_USER": "db_user",
+        "POSTGRES_PASSWORD": "db_password",
+        "OLLAMA_HOST": "ollama_host",
+        "OLLAMA_PORT": "ollama_port",
+        "DOCUMENTATION_DIRECTORY": "docs_directory",
+        "DOCUMENTATION_EXTENSION": "docs_extension",
+        "INDEX_DIR": "index_dir",
+        "EMBEDDINGS_TABLE": "embeddings_table",
+        "DOCSTORE_TABLE": "docstore_table",
+        "KVSTORE_TABLE": "kvstore_table",
+        "HASH_FIELD_NAME": "hash_field_name",
+    }
+
+    for env_key, config_key in env_mapping.items():
+        value = os.getenv(env_key)
+        if value is not None:
+            config_dict[config_key] = value
+
+    return config_dict
 
 
+def load_from_yaml_file() -> Dict[str, Any]:
+    """Load configuration from YAML file."""
+    if not CONFIG_FILE.exists():
+        return {}
+
+    try:
+        with open(CONFIG_FILE, "r") as f:
+            data = yaml.safe_load(f) or {}
+
+        # Flatten nested YAML structure to match config model
+        config_dict = {}
+
+        if "embedding" in data:
+            if "model" in data["embedding"]:
+                config_dict["embedding_model"] = data["embedding"]["model"]
+
+        if "database" in data:
+            db = data["database"]
+            if "url" in db:
+                config_dict["database_url"] = db["url"]
+            if "host" in db:
+                config_dict["db_host"] = db["host"]
+            if "port" in db:
+                config_dict["db_port"] = db["port"]
+            if "name" in db:
+                config_dict["db_name"] = db["name"]
+            if "user" in db:
+                config_dict["db_user"] = db["user"]
+            if "password" in db:
+                config_dict["db_password"] = db["password"]
+
+        if "ollama" in data:
+            ollama = data["ollama"]
+            if "host" in ollama:
+                config_dict["ollama_host"] = ollama["host"]
+            if "port" in ollama:
+                config_dict["ollama_port"] = ollama["port"]
+
+        if "documents" in data:
+            docs = data["documents"]
+            if "directory" in docs:
+                config_dict["docs_directory"] = docs["directory"]
+            if "extension" in docs:
+                config_dict["docs_extension"] = docs["extension"]
+
+        if "storage" in data:
+            storage = data["storage"]
+            if "index_dir" in storage:
+                config_dict["index_dir"] = storage["index_dir"]
+
+        logger.info(f"Loaded config from {CONFIG_FILE}")
+        return config_dict
+
+    except Exception as e:
+        logger.warning(f"Failed to load config from {CONFIG_FILE}: {e}")
+        return {}
+
+
+def save_to_yaml_file(config_dict: Dict[str, Any]) -> None:
+    """Save configuration to YAML file."""
+    # Ensure config directory exists
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Build nested YAML structure
+    yaml_data = {
+        "version": "1.0",
+        "embedding": {
+            "model": config_dict.get("embedding_model", "nomic-embed-text"),
+        },
+        "database": {
+            "host": config_dict.get("db_host", "localhost"),
+            "port": config_dict.get("db_port", 5432),
+            "name": config_dict.get("db_name", "postgres"),
+            "user": config_dict.get("db_user", "postgres"),
+            "password": config_dict.get("db_password", "password"),
+        },
+        "ollama": {
+            "host": config_dict.get("ollama_host", "localhost"),
+            "port": config_dict.get("ollama_port", 11434),
+        },
+    }
+
+    # Add optional fields
+    if "docs_directory" in config_dict:
+        yaml_data["documents"] = {
+            "directory": config_dict["docs_directory"],
+            "extension": config_dict.get("docs_extension", ".md"),
+        }
+
+    if "index_dir" in config_dict:
+        yaml_data["storage"] = {
+            "index_dir": config_dict["index_dir"],
+        }
+
+    with open(CONFIG_FILE, "w") as f:
+        yaml.dump(yaml_data, f, default_flow_style=False, sort_keys=False)
+
+    logger.info(f"Saved config to {CONFIG_FILE}")
+
+
+def load_config(overrides: Optional[Dict[str, Any]] = None) -> QwikiConfig:
+    """Load configuration with priority chain.
+
+    Priority (highest to lowest):
+    1. overrides parameter (CLI flags)
+    2. YAML config file
+    3. .env files (dev environment only)
+    4. Built-in defaults
+    """
+    config_dict = {}
+
+    # Layer 1: Built-in defaults (implicit in QwikiConfig)
+
+    # Layer 2: .env files (dev environment only)
+    if is_dev_environment():
+        env_config = load_from_env_file()
+        config_dict.update(env_config)
+
+    # Layer 3: YAML config file
+    yaml_config = load_from_yaml_file()
+    config_dict.update(yaml_config)
+
+    # Layer 4: CLI overrides
+    if overrides:
+        config_dict.update(overrides)
+
+    return QwikiConfig(**config_dict)
+
+
+# ============================================================================
+# LEGACY COMPATIBILITY LAYER
+# ============================================================================
+
+class Config:
+    """Legacy config class for backward compatibility.
+
+    This maintains the same interface as the old Config class
+    so existing code doesn't break.
+    """
+
+    def __init__(self) -> None:
+        self._config = load_config()
+
+    @property
+    def OLLAMA_HOST(self) -> str:
+        return self._config.ollama_host
+
+    @property
+    def OLLAMA_PORT(self) -> str:
+        return str(self._config.ollama_port)
+
+    @property
+    def EMBEDDING_MODEL(self) -> str:
+        return self._config.embedding_model
+
+    @property
+    def DB_USER(self) -> str:
+        return self._config.db_user
+
+    @property
+    def DB_PASSWORD(self) -> str:
+        return self._config.db_password
+
+    @property
+    def DB_HOST(self) -> str:
+        return self._config.db_host
+
+    @property
+    def DB_PORT(self) -> str:
+        return str(self._config.db_port)
+
+    @property
+    def DB_NAME(self) -> str:
+        return self._config.db_name
+
+    @property
+    def EMBEDDINGS_TABLE(self) -> str:
+        return self._config.embeddings_table
+
+    @property
+    def EMBEDDINGS_DIM(self) -> int:
+        return self._config.embedding_dimension
+
+    @property
+    def DOCS_DIR_PATH(self) -> Path:
+        return self._config.docs_dir_path
+
+    @property
+    def DOCS_EXTENSION(self) -> str:
+        return self._config.docs_extension
+
+    @property
+    def INDEX_DIR(self) -> Path:
+        return self._config.index_dir_path
+
+    @property
+    def HASH_FIELD_NAME(self) -> str:
+        return self._config.hash_field_name
+
+    # Add backward-compatible properties
+    @property
+    def KVSTORE_TABLE(self) -> str:
+        return self._config.kvstore_table
+
+    @property
+    def DOCSTORE_TABLE(self) -> str:
+        return self._config.docstore_table
+
+
+# Global singleton for backward compatibility
 config = Config()
 
 
 def build_ollama_embedding_model() -> BaseEmbedding:
-    ollama_url = f"http://{config.OLLAMA_HOST}:{config.OLLAMA_PORT}"
-    model = OllamaEmbedding(model_name=config.EMBEDDING_MODEL, base_url=ollama_url)
+    """Build Ollama embedding model from config."""
+    cfg = load_config()
+    model = OllamaEmbedding(
+        model_name=cfg.embedding_model,
+        base_url=cfg.ollama_url
+    )
     return model
 
 
+# Initialize LlamaIndex global settings
 Settings.embed_model = build_ollama_embedding_model()
