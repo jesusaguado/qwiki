@@ -6,6 +6,13 @@ from qwiki.config.models import EmbeddingModelInfo
 
 
 SUPPORTED_MODELS: Dict[str, EmbeddingModelInfo] = {
+    "qwen3-embedding:0.6b": EmbeddingModelInfo(
+        dimension=1024,
+        description="???",
+        ram_usage="~600MB",
+        performance="???",
+        context_length=32000,
+    ),
     "all-minilm": EmbeddingModelInfo(
         dimension=384,
         description="Lightweight and fast",
