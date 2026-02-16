@@ -2,4 +2,5 @@
 docs/
 .env.local
 **/__pycache__/*
-.idea/
+*.egg-info/
+.qwiki-dev
