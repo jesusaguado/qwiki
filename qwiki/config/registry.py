@@ -8,10 +8,10 @@ from qwiki.config.models import EmbeddingModelInfo
 SUPPORTED_MODELS: Dict[str, EmbeddingModelInfo] = {
     "qwen3-embedding:0.6b": EmbeddingModelInfo(
         dimension=1024,
-        description="???",
+        description="Small and efficient embedding model with large context",
         ram_usage="~600MB",
-        performance="???",
-        context_length=32000,
+        performance="good",
+        context_length=32768,  # Actual model architecture limit (qwen3.context_length)
     ),
     "all-minilm": EmbeddingModelInfo(
         dimension=384,
@@ -25,7 +25,7 @@ SUPPORTED_MODELS: Dict[str, EmbeddingModelInfo] = {
         description="Balanced performance and quality (recommended)",
         ram_usage="~500MB",
         performance="very good",
-        context_length=8192,
+        context_length=2048,  # Actual model architecture limit (nomic-bert.context_length)
     ),
     "mxbai-embed-large": EmbeddingModelInfo(
         dimension=1024,
