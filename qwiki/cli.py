@@ -168,12 +168,26 @@ def create(force: bool):
 
         def show_embedding_start() -> None:
             click.echo("\n⚡ Generating embeddings and building index...")
-            click.echo("   (This may take a while for large document sets)\n")
+
+        def show_chunking_complete(total_nodes: int) -> None:
+            click.echo(f"   Chunked documents into {total_nodes} nodes\n")
+
+        # Track last displayed percentage to avoid redundant updates
+        last_percentage = [0]  # Use list to allow mutation in nested function
+
+        def show_embedding_progress(current: int, total: int) -> None:
+            percentage = int((current / total) * 100)
+            # Only update display when percentage changes (reduce terminal spam)
+            if percentage != last_percentage[0]:
+                last_percentage[0] = percentage
+                click.echo(f"   Embedding: {percentage}% ({current}/{total} nodes)")
 
         click.echo("\n📚 Creating index from documents...\n")
         CreateIndexPipeline.run(
             progress_callback=show_progress,
-            embedding_start_callback=show_embedding_start
+            embedding_start_callback=show_embedding_start,
+            chunking_callback=show_chunking_complete,
+            embedding_progress_callback=show_embedding_progress,
         )
 
         click.echo("\n✅ Index created successfully!\n")
@@ -223,8 +237,24 @@ def refresh():
         Settings.embed_model = build_ollama_embedding_model()
         Settings.node_parser = build_node_parser()
 
-        click.echo("🔄 Refreshing index...")
-        result = RefreshIndexPipeline.run()
+        def show_chunking_complete(total_nodes: int) -> None:
+            if total_nodes > 0:
+                click.echo(f"   Chunked documents into {total_nodes} nodes\n")
+
+        # Track last displayed percentage to avoid redundant updates
+        last_percentage = [0]
+
+        def show_embedding_progress(current: int, total: int) -> None:
+            percentage = int((current / total) * 100)
+            if percentage != last_percentage[0]:
+                last_percentage[0] = percentage
+                click.echo(f"   Embedding: {percentage}% ({current}/{total} nodes)")
+
+        click.echo("🔄 Refreshing index...\n")
+        result = RefreshIndexPipeline.run(
+            chunking_callback=show_chunking_complete,
+            embedding_progress_callback=show_embedding_progress,
+        )
         click.echo("\n✅ Index refreshed successfully!\n")
         click.echo(f"\t New documents:         {result.new}")
         click.echo(f"\t Re-indexed documents:  {result.refreshed}")
@@ -542,7 +572,7 @@ def config_set(key: str, value: str):
             new_dim = SUPPORTED_MODELS[value].dimension
 
             if old_dim != new_dim:
-                click.echo(f"\n⚠️  Warning: Changing embedding model", err=True)
+                click.echo("\n⚠️  Warning: Changing embedding model", err=True)
                 click.echo(
                     f"   Current: {old_model} ({old_dim} dimensions)", err=True
                 )
@@ -655,7 +685,7 @@ def config_reset():
 
         if CONFIG_FILE.exists():
             CONFIG_FILE.unlink()
-            click.echo(f"\n✅ Configuration reset to defaults")
+            click.echo("\n✅ Configuration reset to defaults")
             click.echo(f"   Deleted: {CONFIG_FILE}\n")
         else:
             click.echo("\n⚠️  No config file found (already using defaults)\n")

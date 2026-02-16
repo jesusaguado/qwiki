@@ -14,12 +14,16 @@ class CreateIndexPipeline:
     def run(
         progress_callback: Callable[[int, int, str], None] | None = None,
         embedding_start_callback: Callable[[], None] | None = None,
+        embedding_progress_callback: Callable[[int, int], None] | None = None,
+        chunking_callback: Callable[[int], None] | None = None,
     ) -> None:
         """Create index from documents.
 
         Args:
             progress_callback: Optional callback function(current, total, filepath) for progress updates
             embedding_start_callback: Optional callback called before embedding generation starts
+            embedding_progress_callback: Optional callback(current, total) for embedding progress
+            chunking_callback: Optional callback(total_nodes) called after chunking completes
         """
         # Health checks: DB connection + Ollama service + model
         HealthChecker.check_for_create()
@@ -33,4 +37,8 @@ class CreateIndexPipeline:
         if embedding_start_callback:
             embedding_start_callback()
 
-        IndexService.create(documents)
+        IndexService.create(
+            documents,
+            embedding_progress_callback=embedding_progress_callback,
+            chunking_callback=chunking_callback,
+        )
