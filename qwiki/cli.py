@@ -156,8 +156,26 @@ def create(force: bool):
 
             reset_all_storage()
 
-        click.echo("📚 Creating index from documents...")
-        CreateIndexPipeline.run()
+        # Progress callback for file loading
+        def show_progress(current: int, total: int, filepath: str) -> None:
+            if current == 0:
+                click.echo(f"📂 Found {total} markdown file{'s' if total != 1 else ''} to process\n")
+            else:
+                # Show relative path for cleaner output
+                from pathlib import Path
+                rel_path = Path(filepath).name  # Just show filename
+                click.echo(f"  [{current}/{total}] {rel_path}")
+
+        def show_embedding_start() -> None:
+            click.echo("\n⚡ Generating embeddings and building index...")
+            click.echo("   (This may take a while for large document sets)\n")
+
+        click.echo("\n📚 Creating index from documents...\n")
+        CreateIndexPipeline.run(
+            progress_callback=show_progress,
+            embedding_start_callback=show_embedding_start
+        )
+
         click.echo("\n✅ Index created successfully!\n")
         click.echo('💡 Try: qwiki query "your search term"\n')
 
