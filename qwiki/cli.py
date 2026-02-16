@@ -707,11 +707,13 @@ def health():
         qwiki health
     """
     try:
+        from qwiki.config import load_config
         from qwiki.health import (
             DatabaseHealthCheck,
             OllamaHealthCheck,
         )
 
+        cfg = load_config()
         click.echo("\n🏥 Running health checks...\n")
 
         all_passed = True
@@ -754,7 +756,7 @@ def health():
         try:
             click.echo("🔍 Embedding model...", nl=False)
             OllamaHealthCheck.check_model()
-            click.echo(f" ✅ ({config.EMBEDDING_MODEL})")
+            click.echo(f" ✅ ({cfg.embedding_model})")
         except HealthCheckError as e:
             click.echo(" ❌\n")
             click.echo(f"{e}\n", err=True)
