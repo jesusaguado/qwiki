@@ -342,74 +342,61 @@ def config():
 
     Examples:
 
-        qwiki config list
+        qwiki config show
         qwiki config get embedding-model
         qwiki config set embedding-model nomic-embed-text
     """
     pass
 
 
-@config.command("list")
-def config_list():
+@config.command("show")
+def config_show():
     """Show current configuration.
 
-    Displays all configuration values and their sources.
+    Displays all configuration values in key:value format.
+    Keys match those used by 'config get' and 'config set' commands.
 
     Examples:
 
-        qwiki config list
+        qwiki config show
     """
     try:
         from qwiki.config import load_config, is_dev_environment, CONFIG_FILE
 
         cfg = load_config()
 
-        click.echo("\n📋 Configuration:\n")
+        # Build key mapping (reusing same keys as config get/set)
+        key_mapping = {
+            "embedding-model": cfg.embedding_model,
+            "embedding-dimension": cfg.embedding_dimension,
+            "ollama-host": cfg.ollama_host,
+            "ollama-port": cfg.ollama_port,
+            "ollama-url": cfg.ollama_url,
+            "db-host": cfg.db_host,
+            "db-port": cfg.db_port,
+            "db-name": cfg.db_name,
+            "db-user": cfg.db_user,
+            "docs-directory": cfg.docs_directory or "(not set)",
+            "docs-extension": cfg.docs_extension,
+            "index-dir": str(cfg.index_dir_path),
+        }
 
-        # Embedding settings
-        click.echo("🔧 Embedding:")
-        click.echo(f"   Model:      {cfg.embedding_model}")
-        click.echo(f"   Dimension:  {cfg.embedding_dimension}")
+        # Print in sorted order for consistency
         click.echo()
+        for key in sorted(key_mapping.keys()):
+            value = key_mapping[key]
+            click.echo(f"{key}: {value}")
 
-        # Ollama settings
-        click.echo("🦙 Ollama:")
-        click.echo(f"   Host:       {cfg.ollama_host}")
-        click.echo(f"   Port:       {cfg.ollama_port}")
-        click.echo(f"   URL:        {cfg.ollama_url}")
+        # Configuration source (minimal)
         click.echo()
-
-        # Database settings
-        click.echo("🗄️  Database:")
-        click.echo(f"   Host:       {cfg.db_host}")
-        click.echo(f"   Port:       {cfg.db_port}")
-        click.echo(f"   Database:   {cfg.db_name}")
-        click.echo(f"   User:       {cfg.db_user}")
-        click.echo()
-
-        # Document settings
-        click.echo("📚 Documents:")
-        if cfg.docs_directory:
-            click.echo(f"   Directory:  {cfg.docs_directory}")
-        else:
-            click.echo(f"   Directory:  (not set)")
-        click.echo(f"   Extension:  {cfg.docs_extension}")
-        click.echo()
-
-        # Storage settings
-        click.echo("💾 Storage:")
-        click.echo(f"   Index dir:  {cfg.index_dir_path}")
-        click.echo()
-
-        # Configuration source
         is_dev = is_dev_environment()
         if is_dev:
-            click.echo("ℹ️  Running in dev mode (.env.local enabled)")
+            click.echo("(running in dev mode: .env.local enabled)")
         else:
             if CONFIG_FILE.exists():
-                click.echo(f"ℹ️  Config file: {CONFIG_FILE}")
+                click.echo(f"(config file: {CONFIG_FILE})")
             else:
-                click.echo("ℹ️  Using default configuration (no config file)")
+                click.echo("(using default configuration)")
         click.echo()
 
     except Exception as e:
@@ -419,6 +406,23 @@ def config_list():
 
             traceback.print_exc()
         sys.exit(1)
+
+
+@config.command("list")
+def config_list():
+    """Show current configuration (deprecated, use 'show').
+
+    Displays all configuration values in key:value format.
+    This command is deprecated in favor of 'qwiki config show'.
+
+    Examples:
+
+        qwiki config list  (deprecated)
+        qwiki config show  (preferred)
+    """
+    # Delegate to config_show for backward compatibility
+    ctx = click.get_current_context()
+    ctx.invoke(config_show)
 
 
 @config.command("get")
@@ -444,6 +448,7 @@ def config_get(key: str):
             "embedding-dimension": cfg.embedding_dimension,
             "ollama-host": cfg.ollama_host,
             "ollama-port": cfg.ollama_port,
+            "ollama-url": cfg.ollama_url,
             "db-host": cfg.db_host,
             "db-port": cfg.db_port,
             "db-name": cfg.db_name,
